@@ -45,7 +45,26 @@ dev_dependencies:
   # resolution — it just makes the existing package importable in tests.
   shared_preferences: ^2.3.0
 
+  # Generates the Android/Web launcher icons from assets/icon/icon.png.
+  # Actually run in CI (dart run flutter_launcher_icons) right after the
+  # platform folders are generated — nothing to do locally.
+  flutter_launcher_icons: ^0.14.3
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icon/icon.png"
+  min_sdk_android: 21
+  web:
+    generate: true
+    image_path: "assets/icon/icon.png"
+    background_color: "#000000"
+    theme_color: "#000000"
+
 flutter:
   uses-material-design: true
 
   generate: true
+
+  assets:
+    - assets/branding/logo.png
