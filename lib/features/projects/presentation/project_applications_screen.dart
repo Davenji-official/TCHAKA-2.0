@@ -1348,7 +1348,7 @@ Navigator.of(sheetContext).pop();
       },
     );
 
-    if (confirmed != true || !mounted) {
+    if (confirmed != true || !mounted || !sheetContext.mounted) {
       return;
     }
 
@@ -1402,13 +1402,11 @@ Navigator.of(sheetContext).pop();
         _actionErrorMessage(error),
       );
     } finally {
-      if (!mounted) {
-        return;
+      if (mounted) {
+        setState(() {
+          _actionLoading = false;
+        });
       }
-
-      setState(() {
-        _actionLoading = false;
-      });
     }
     }
 
