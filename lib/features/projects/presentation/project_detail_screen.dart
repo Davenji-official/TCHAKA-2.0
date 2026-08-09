@@ -1650,7 +1650,9 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
                                                     .text,
                                           );
 
-                                          if (!mounted) {
+                                          if (!mounted ||
+                                              !sheetContext
+                                                  .mounted) {
                                             return;
                                           }
 
