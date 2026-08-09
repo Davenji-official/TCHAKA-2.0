@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../matching/presentation/recommended_projects_screen.dart';
 import '../../projects/data/project_discovery_service.dart';
 import '../../projects/data/project_engagement_service.dart';
 import '../../projects/domain/project_discovery_filter.dart';
@@ -278,6 +279,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
       appBar: AppBar(
         title: const Text('Explorer'),
         actions: [
+          IconButton(
+            tooltip: 'Opportunités pour toi',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const RecommendedProjectsScreen(),
+                ),
+              );
+            },
+            icon: const Icon(Icons.auto_awesome_outlined),
+          ),
           if (hasSearch)
             IconButton(
               tooltip: 'Réinitialiser',
