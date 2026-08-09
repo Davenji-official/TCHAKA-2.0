@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'app/app.dart';
+import 'app/tchaka_root.dart';
 import 'core/supabase/supabase_config.dart';
 
 Future<void> main() async {
@@ -13,6 +13,6 @@ Future<void> main() async {
   );
 
   runApp(
-    const TchakaApp(),
+    const TchakaRoot(),
   );
 }
