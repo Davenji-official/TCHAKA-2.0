@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../matching/presentation/project_matches_screen.dart';
 import '../data/project_application_service.dart';
 import '../data/project_engagement_service.dart';
 import '../data/project_funding_service.dart';
@@ -485,6 +486,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
                   ),
                   const SizedBox(height: 28),
                   _buildProjectOwnerActions(),
+                  _buildTalentMatchesButton(),
                   if (!_isProjectOwner) ...[
                     const SizedBox(height: 14),
                     _buildCollaborateButton(),
@@ -1287,6 +1289,49 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
           style: TextStyle(
             fontWeight: FontWeight.w900,
             fontSize: 16,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTalentMatchesButton() {
+    if (!_isProjectOwner) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: SizedBox(
+        width: double.infinity,
+        height: 58,
+        child: OutlinedButton.icon(
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => ProjectMatchesScreen(
+                  projectId: widget.projectId,
+                ),
+              ),
+            );
+          },
+          style: OutlinedButton.styleFrom(
+            foregroundColor: _yellow,
+            side: const BorderSide(
+              color: _yellow,
+              width: 1.5,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(17),
+            ),
+          ),
+          icon: const Icon(Icons.auto_awesome_outlined),
+          label: const Text(
+            'Talents recommandés',
+            style: TextStyle(
+              fontWeight: FontWeight.w900,
+              fontSize: 16,
+            ),
           ),
         ),
       ),
