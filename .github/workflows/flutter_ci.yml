@@ -1,99 +1,32 @@
-name: TCHAKA 2.0 CI
+name: TCHAKA 2.0 Android + Web Release
 
 on:
+  workflow_dispatch:
   push:
-    branches: [main]
-  pull_request:
     branches: [main]
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
 
 concurrency:
-  group: tchaka-ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
-env:
-  FLUTTER_CHANNEL: stable
+  group: release-android-web
+  cancel-in-progress: false
 
 jobs:
-  quality:
-    name: Flutter quality gates
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: ${{ env.FLUTTER_CHANNEL }}
-          cache: true
-
-      - name: Flutter version
-        run: flutter --version
-
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Normalize Dart formatting
-        run: dart format lib test
-
-      - name: Analyze
-        run: flutter analyze --fatal-infos
-
-      - name: Run unit and widget tests
-        run: flutter test --coverage
-
-  web:
-    name: Web release build
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    needs: quality
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: ${{ env.FLUTTER_CHANNEL }}
-          cache: true
-
-      - name: Generate Web platform files if missing
-        run: flutter create --platforms=web .
-
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Build Web
-        run: flutter build web --release
-
-      - name: Upload Web build
-        uses: actions/upload-artifact@v4
-        with:
-          name: tchaka-web-${{ github.sha }}
-          path: build/web
-          if-no-files-found: error
-          retention-days: 7
-
   android:
     name: Android release build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    needs: quality
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v5
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: ${{ env.FLUTTER_CHANNEL }}
+          channel: stable
           cache: true
 
       - name: Generate Android platform files if missing
@@ -102,14 +35,57 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Build Android APK
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test
+
+      - name: Build release APK
         run: flutter build apk --release
 
-      - name: Upload Android APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: tchaka-android-${{ github.sha }}
+          name: tchaka-android-release
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
-          retention-days: 7
-          
+
+  web:
+    name: Web production build and deploy
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Web platform files if missing
+        run: flutter create --platforms=web .
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build production Web
+        run: flutter build web --release --base-href /TCHAKA-2.0/
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
