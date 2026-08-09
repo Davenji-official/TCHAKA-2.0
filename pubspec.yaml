@@ -39,6 +39,12 @@ dev_dependencies:
 
   flutter_lints: ^6.0.0
 
+  # Direct dev dependency so test/widget_test.dart can call
+  # SharedPreferences.setMockInitialValues(). It was already pulled in
+  # transitively by supabase_flutter, so this doesn't add a new
+  # resolution — it just makes the existing package importable in tests.
+  shared_preferences: ^2.3.0
+
 flutter:
   uses-material-design: true
 
