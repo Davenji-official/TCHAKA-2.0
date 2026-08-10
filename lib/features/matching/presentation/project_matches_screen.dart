@@ -57,25 +57,15 @@ class _ProjectMatchesScreenState extends State<ProjectMatchesScreen> {
 
   Future<void> _message(Map<String, dynamic> profile) async {
     try {
-      final conversationId =
-          await MessagingService.getOrCreateDirectConversation(
-            profile['profile_id'] as String,
-          );
+      final conversationId = await MessagingService.createDirectConversation(
+        profile['profile_id'] as String,
+      );
 
       if (!mounted) return;
 
-      final name =
-          (profile['full_name'] as String?)?.trim().isNotEmpty == true
-          ? profile['full_name'] as String
-          : (profile['username'] as String? ?? 'Utilisateur');
-
       Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => ChatScreen(
-            conversationId: conversationId,
-            title: name,
-            avatarUrl: profile['avatar_url'] as String?,
-          ),
+          builder: (_) => ChatScreen(conversationId: conversationId),
         ),
       );
     } catch (_) {
