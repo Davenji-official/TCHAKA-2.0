@@ -18,10 +18,24 @@ class AuthService {
   static Future<AuthResponse> signUp({
     required String email,
     required String password,
+    String? fullName,
+    String? username,
+    String? country,
+    String? city,
+    String? phone,
   }) {
     return _client.auth.signUp(
       email: email.trim(),
       password: password,
+      data: {
+        if (fullName?.trim().isNotEmpty == true)
+          'full_name': fullName!.trim(),
+        if (username?.trim().isNotEmpty == true)
+          'username': username!.trim(),
+        if (country?.trim().isNotEmpty == true) 'country': country!.trim(),
+        if (city?.trim().isNotEmpty == true) 'city': city!.trim(),
+        if (phone?.trim().isNotEmpty == true) 'phone': phone!.trim(),
+      },
     );
   }
 
