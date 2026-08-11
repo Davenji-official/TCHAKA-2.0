@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../projects/data/project_service.dart';
+import '../../workspace/presentation/project_tasks_screen.dart';
 import '../data/collaboration_service.dart';
 
 class CollaborationScreen extends StatefulWidget {
@@ -213,7 +214,24 @@ class _CollaborationScreenState extends State<CollaborationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Collaboration')),
+      appBar: AppBar(
+        title: const Text('Collaboration'),
+        actions: [
+          IconButton(
+            tooltip: 'Tâches',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ProjectTasksScreen(
+                    projectId: widget.projectId,
+                  ),
+                ),
+              );
+            },
+            icon: const Icon(Icons.checklist_rounded),
+          ),
+        ],
+      ),
       body: RefreshIndicator(
         onRefresh: _load,
         child: _loading
