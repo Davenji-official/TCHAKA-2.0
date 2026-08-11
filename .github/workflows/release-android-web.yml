@@ -30,11 +30,14 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Generate Android platform files if missing
-        run: flutter create --platforms=android .
+      - name: Generate platform files if missing
+        run: flutter create --platforms=android,web .
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Generate launcher icons
+        run: dart run flutter_launcher_icons
 
       - name: Analyze
         run: flutter analyze
@@ -72,14 +75,22 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Generate Web platform files if missing
-        run: flutter create --platforms=web .
+      - name: Generate platform files if missing
+        run: flutter create --platforms=android,web .
 
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Generate launcher icons
+        run: dart run flutter_launcher_icons
+
       - name: Build production Web
         run: flutter build web --release --base-href /TCHAKA-2.0/
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
