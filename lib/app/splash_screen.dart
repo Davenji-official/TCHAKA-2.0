@@ -79,6 +79,16 @@ class _SplashScreenState extends State<SplashScreen>
                   letterSpacing: 4,
                 ),
               ),
+              const SizedBox(height: 10),
+              Text(
+                'powered by FIBRAXA',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.55),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 1,
+                ),
+              ),
             ],
           ),
         ),
