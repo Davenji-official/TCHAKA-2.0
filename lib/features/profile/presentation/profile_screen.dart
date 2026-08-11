@@ -7,6 +7,7 @@ import '../../projects/presentation/project_detail_screen.dart';
 import '../data/follow_service.dart';
 import '../data/skill_service.dart';
 import 'follow_list_screen.dart';
+import 'settings_screen.dart';
 import 'skills_screen.dart';
 
 class PublicProfileScreen extends StatefulWidget {
@@ -332,6 +333,20 @@ class _PublicProfileScreenState
     return Scaffold(
       appBar: AppBar(
         title: const Text('Profil'),
+        actions: [
+          if (_isOwnProfile)
+            IconButton(
+              tooltip: 'Paramètres',
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const SettingsScreen(),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.settings_outlined),
+            ),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: _loadProfile,
