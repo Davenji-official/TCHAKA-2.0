@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/profile_service.dart';
 
@@ -21,6 +23,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   bool _loading = true;
   bool _saving = false;
+  bool _uploadingAvatar = false;
   String? _error;
   String? _success;
 
@@ -66,6 +69,116 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         _loading = false;
         _error = 'Impossible de charger ton profil.';
       });
+    }
+  }
+
+  Future<void> _showAvatarPicker() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Prendre une photo'),
+              onTap: () {
+                Navigator.pop(context);
+                _pickAndUploadAvatar(ImageSource.camera);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choisir depuis la galerie'),
+              onTap: () {
+                Navigator.pop(context);
+                _pickAndUploadAvatar(ImageSource.gallery);
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickAndUploadAvatar(ImageSource source) async {
+    final XFile? picked;
+
+    try {
+      picked = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Impossible d’accéder à l’appareil photo ou à la galerie.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (picked == null || !mounted) {
+      return;
+    }
+
+    setState(() {
+      _uploadingAvatar = true;
+    });
+
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+
+      if (user == null) {
+        throw const AuthException('Utilisateur non authentifié.');
+      }
+
+      final bytes = await picked.readAsBytes();
+      final path = '${user.id}/avatar.jpg';
+
+      await Supabase.instance.client.storage
+          .from('avatars')
+          .uploadBinary(
+            path,
+            bytes,
+            fileOptions: const FileOptions(
+              contentType: 'image/jpeg',
+              upsert: true,
+            ),
+          );
+
+      final publicUrl = Supabase.instance.client.storage
+          .from('avatars')
+          .getPublicUrl(path);
+
+      if (!mounted) return;
+
+      setState(() {
+        // Cache-bust: the filename never changes, so without this the
+        // app (and other people's cached copies) would keep showing
+        // the old photo after a re-upload.
+        _avatarUrlController.text =
+            '$publicUrl?t=${DateTime.now().millisecondsSinceEpoch}';
+        _uploadingAvatar = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        _uploadingAvatar = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Impossible de téléverser la photo.'),
+        ),
+      );
     }
   }
 
@@ -130,6 +243,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       );
     }
 
+    final avatarUrl = _avatarUrlController.text.trim();
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Modifier mon profil'),
@@ -141,13 +256,55 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             padding: const EdgeInsets.all(24),
             children: [
               Center(
-                child: CircleAvatar(
-                  radius: 52,
-                  child: Icon(
-                    Icons.person_outline,
-                    size: 48,
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
+                child: Stack(
+                  children: [
+                    CircleAvatar(
+                      radius: 52,
+                      backgroundImage: avatarUrl.isNotEmpty
+                          ? NetworkImage(avatarUrl)
+                          : null,
+                      child: avatarUrl.isEmpty
+                          ? Icon(
+                              Icons.person_outline,
+                              size: 48,
+                              color: Theme.of(context).colorScheme.onSurface,
+                            )
+                          : null,
+                    ),
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      child: Material(
+                        color: Theme.of(context).colorScheme.primary,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: _uploadingAvatar ? null : _showAvatarPicker,
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: _uploadingAvatar
+                                ? SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onPrimary,
+                                    ),
+                                  )
+                                : Icon(
+                                    Icons.camera_alt_rounded,
+                                    size: 18,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onPrimary,
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 32),
@@ -185,15 +342,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 maxLines: 4,
                 maxLength: 160,
                 decoration: _decoration('Bio'),
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _avatarUrlController,
-                keyboardType: TextInputType.url,
-                textInputAction: TextInputAction.next,
-                decoration: _decoration(
-                  'URL de la photo de profil',
-                ),
               ),
               const SizedBox(height: 16),
               TextFormField(
