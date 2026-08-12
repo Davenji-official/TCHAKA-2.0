@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../projects/data/project_service.dart';
+import '../../workspace/presentation/project_channels_screen.dart';
 import '../../workspace/presentation/project_tasks_screen.dart';
 import '../data/collaboration_service.dart';
 
@@ -217,6 +218,19 @@ class _CollaborationScreenState extends State<CollaborationScreen> {
       appBar: AppBar(
         title: const Text('Collaboration'),
         actions: [
+          IconButton(
+            tooltip: 'Discussion',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ProjectChannelsScreen(
+                    projectId: widget.projectId,
+                  ),
+                ),
+              );
+            },
+            icon: const Icon(Icons.forum_outlined),
+          ),
           IconButton(
             tooltip: 'Tâches',
             onPressed: () {
