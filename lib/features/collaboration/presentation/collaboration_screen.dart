@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../projects/data/project_service.dart';
+import '../../status/presentation/status_bar.dart';
 import '../../workspace/presentation/project_channels_screen.dart';
 import '../../workspace/presentation/project_tasks_screen.dart';
 import '../data/collaboration_service.dart';
@@ -285,6 +286,8 @@ class _CollaborationScreenState extends State<CollaborationScreen> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
+        StatusBar(projectId: widget.projectId),
+        const SizedBox(height: 8),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(20),
