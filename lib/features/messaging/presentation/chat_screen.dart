@@ -4,9 +4,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/messaging_service.dart';
 
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({super.key, required this.conversationId});
+  const ChatScreen({super.key, required this.conversationId, this.title});
 
   final String conversationId;
+
+  /// Optional fixed title (e.g. a project channel's name). When null,
+  /// the screen falls back to its original behaviour of showing the
+  /// last message sender's name — the right default for a 1:1 DM.
+  final String? title;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -25,6 +30,9 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.title != null && widget.title!.trim().isNotEmpty) {
+      _title = widget.title!;
+    }
     _loadMessages();
     _channel = MessagingService.subscribeToMessages(widget.conversationId, _refreshMessages);
   }
@@ -46,10 +54,12 @@ class _ChatScreenState extends State<ChatScreen> {
         _messages = messages;
         _loading = false;
         _error = null;
-        if (messages.isNotEmpty) {
-          final profile = messages.last['sender_profile'] as Map<String, dynamic>?;
-          final name = profile?['full_name']?.toString().trim();
-          if (name != null && name.isNotEmpty) _title = name;
+        if (widget.title == null || widget.title!.trim().isEmpty) {
+          if (messages.isNotEmpty) {
+            final profile = messages.last['sender_profile'] as Map<String, dynamic>?;
+            final name = profile?['full_name']?.toString().trim();
+            if (name != null && name.isNotEmpty) _title = name;
+          }
         }
       });
       await MessagingService.markConversationRead(widget.conversationId);
