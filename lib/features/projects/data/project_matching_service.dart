@@ -24,19 +24,23 @@ class ProjectMatchingService {
   }
 
   /// Calcule la pertinence d'un projet par rapport aux compétences
-  /// de l'utilisateur.
+  /// de l'utilisateur et à son réseau.
   ///
   /// Le score est volontairement transparent :
-  /// - 60 % : couverture des compétences demandées
-  /// - 20 % : niveau de maîtrise
+  /// - 55 % : couverture des compétences demandées
+  /// - 15 % : niveau de maîtrise
+  /// - 10 % : abonnement au créateur du projet
   /// - 10 % : activité/engagement du projet
   /// - 10 % : impact du projet
   static double calculateMatchScore({
     required Map<String, dynamic> project,
     required List<Map<String, dynamic>> userSkills,
+    Set<String> followedCreatorIds = const {},
   }) {
+    final followBonus = _followBonus(project, followedCreatorIds);
+
     if (userSkills.isEmpty) {
-      return 0;
+      return followBonus;
     }
 
     final userSkillIds = <String, double>{};
@@ -54,13 +58,13 @@ class ProjectMatchingService {
     }
 
     if (userSkillIds.isEmpty) {
-      return 0;
+      return followBonus;
     }
 
     final requiredSkills = _extractRequiredSkillIds(project);
 
     if (requiredSkills.isEmpty) {
-      return _fallbackProjectScore(project);
+      return _fallbackProjectScore(project) + followBonus;
     }
 
     var matched = 0;
@@ -98,28 +102,54 @@ class ProjectMatchingService {
     );
 
     final score =
-        (coverage * 60) +
-        (proficiencyScore * 20) +
+        (coverage * 55) +
+        (proficiencyScore * 15) +
         (engagementScore * 10) +
-        (impactScore * 10);
+        (impactScore * 10) +
+        followBonus;
 
     return score.clamp(0, 100).toDouble();
+  }
+
+  /// 10 points si l'utilisateur suit le créateur du projet, 0 sinon —
+  /// un coup de pouce, pas un classement à part entière : le réseau
+  /// social vient après la pertinence des compétences, jamais avant.
+  static double _followBonus(
+    Map<String, dynamic> project,
+    Set<String> followedCreatorIds,
+  ) {
+    if (followedCreatorIds.isEmpty) {
+      return 0;
+    }
+
+    final creatorId = project['creator_id']?.toString();
+
+    if (creatorId == null || creatorId.isEmpty) {
+      return 0;
+    }
+
+    return followedCreatorIds.contains(creatorId) ? 10 : 0;
   }
 
   /// Classe les projets du plus pertinent au moins pertinent.
   static List<Map<String, dynamic>> rankProjects({
     required List<Map<String, dynamic>> projects,
     required List<Map<String, dynamic>> userSkills,
+    Set<String> followedCreatorIds = const {},
   }) {
     final ranked = projects.map((project) {
       final score = calculateMatchScore(
         project: project,
         userSkills: userSkills,
+        followedCreatorIds: followedCreatorIds,
       );
 
       return {
         ...project,
         'match_score': score,
+        'from_followed_creator': followedCreatorIds.contains(
+          project['creator_id']?.toString() ?? '',
+        ),
       };
     }).toList();
 
@@ -137,11 +167,13 @@ class ProjectMatchingService {
   static List<Map<String, dynamic>> getRelevantProjects({
     required List<Map<String, dynamic>> projects,
     required List<Map<String, dynamic>> userSkills,
+    Set<String> followedCreatorIds = const {},
     double minimumScore = 25,
   }) {
     return rankProjects(
       projects: projects,
       userSkills: userSkills,
+      followedCreatorIds: followedCreatorIds,
     ).where((project) {
       return _number(project['match_score']) >= minimumScore;
     }).toList();
