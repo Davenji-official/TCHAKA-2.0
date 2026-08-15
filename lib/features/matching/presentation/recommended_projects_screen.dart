@@ -139,12 +139,43 @@ class _RecommendedProjectCard extends StatelessWidget {
 
   final Map<String, dynamic> project;
 
+  /// Une phrase honnête, pas un pourcentage inventé — le score brut
+  /// que renvoie recommend_projects n'est pas borné à 100, l'afficher
+  /// comme "92 % compatible" serait trompeur. On explique plutôt les
+  /// raisons concrètes, dans l'ordre de poids réel du calcul.
+  String _whyRecommended({
+    required int matchingSkills,
+    required int requiredMatching,
+    required bool sameCountry,
+  }) {
+    final reasons = <String>[];
+
+    if (requiredMatching > 0) {
+      reasons.add('tu as des compétences activement recherchées');
+    } else if (matchingSkills > 0) {
+      reasons.add('tes compétences correspondent à ce projet');
+    }
+
+    if (sameCountry) {
+      reasons.add('vous êtes dans le même pays');
+    }
+
+    if (reasons.isEmpty) {
+      return 'Recommandé pour toi';
+    }
+
+    return 'Recommandé car ${reasons.join(' et ')}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final matchingSkills =
         (project['matching_skills'] as num?)?.toInt() ?? 0;
     final requiredMatching =
         (project['required_matching_skills'] as num?)?.toInt() ?? 0;
+    final locationScore =
+        (project['location_score'] as num?)?.toDouble() ?? 0;
+    final sameCountry = locationScore > 0;
     final title = project['title'] as String? ?? 'Projet';
     final category = project['category'] as String?;
     final coverUrl = project['cover_image_url'] as String?;
@@ -215,6 +246,22 @@ class _RecommendedProjectCard extends StatelessWidget {
                       ),
                     ],
                     const SizedBox(height: 8),
+                    if (matchingSkills > 0 || sameCountry)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          _whyRecommended(
+                            matchingSkills: matchingSkills,
+                            requiredMatching: requiredMatching,
+                            sameCountry: sameCountry,
+                          ),
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: TchakaTheme.textSecondary,
+                                fontStyle: FontStyle.italic,
+                              ),
+                        ),
+                      ),
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
@@ -231,6 +278,11 @@ class _RecommendedProjectCard extends StatelessWidget {
                             label: '$requiredMatching requise'
                                 '${requiredMatching > 1 ? 's' : ''} ✓',
                             color: TchakaTheme.success,
+                          ),
+                        if (sameCountry)
+                          const _MatchChip(
+                            label: 'Même pays',
+                            color: TchakaTheme.info,
                           ),
                       ],
                     ),
