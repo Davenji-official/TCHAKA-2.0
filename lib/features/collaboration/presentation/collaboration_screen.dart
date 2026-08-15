@@ -136,6 +136,88 @@ class _CollaborationScreenState extends State<CollaborationScreen> {
     }
   }
 
+  static const _permissionLevels = ['owner', 'admin', 'editor', 'member', 'viewer'];
+
+  String _permissionLabel(String level) {
+    switch (level) {
+      case 'owner':
+        return 'Owner — contrôle total';
+      case 'admin':
+        return 'Admin — gère l’équipe et le projet';
+      case 'editor':
+        return 'Editor — modifie tâches et fichiers';
+      case 'member':
+        return 'Member — participe, lecture seule sur tâches/fichiers';
+      case 'viewer':
+        return 'Viewer — lecture seule';
+      default:
+        return level;
+    }
+  }
+
+  Future<void> _changePermission(Map<String, dynamic> member) async {
+    if (!_isOwner || _actionLoading) return;
+
+    final profileId = member['profile_id']?.toString();
+    final currentLevel =
+        member['permission_level']?.toString() ?? 'member';
+    if (profileId == null || profileId.isEmpty) return;
+
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) {
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            children: [
+              Text(
+                'Permissions dans le workspace',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 12),
+              RadioGroup<String>(
+                groupValue: currentLevel,
+                onChanged: (value) {
+                  if (value != null) Navigator.pop(context, value);
+                },
+                child: Column(
+                  children: _permissionLevels
+                      .map(
+                        (level) => RadioListTile<String>(
+                          value: level,
+                          title: Text(_permissionLabel(level)),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (selected == null || selected == currentLevel || !mounted) return;
+
+    setState(() => _actionLoading = true);
+
+    try {
+      await CollaborationService.setMemberPermission(
+        projectId: widget.projectId,
+        profileId: profileId,
+        permissionLevel: selected,
+      );
+      await _load();
+      if (mounted) _showMessage('Permissions mises à jour.');
+    } catch (_) {
+      if (mounted) _showMessage('Impossible de modifier les permissions.');
+    } finally {
+      if (mounted) setState(() => _actionLoading = false);
+    }
+  }
+
   Future<void> _removeMember(Map<String, dynamic> member) async {
     if (!_isOwner || _actionLoading) return;
 
@@ -356,6 +438,8 @@ class _CollaborationScreenState extends State<CollaborationScreen> {
   Widget _buildMemberCard(Map<String, dynamic> member) {
     final avatar = member['avatar_url']?.toString();
     final role = member['role']?.toString() ?? 'contributor';
+    final permissionLevel =
+        member['permission_level']?.toString() ?? 'member';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -376,6 +460,10 @@ class _CollaborationScreenState extends State<CollaborationScreen> {
                 label: Text(_roleLabel(role)),
                 visualDensity: VisualDensity.compact,
               ),
+              Chip(
+                label: Text(_permissionLabel(permissionLevel).split(' — ').first),
+                visualDensity: VisualDensity.compact,
+              ),
             ],
           ),
         ),
@@ -384,10 +472,12 @@ class _CollaborationScreenState extends State<CollaborationScreen> {
                 enabled: !_actionLoading,
                 onSelected: (value) {
                   if (value == 'role') _changeRole(member);
+                  if (value == 'permission') _changePermission(member);
                   if (value == 'remove') _removeMember(member);
                 },
                 itemBuilder: (context) => const [
                   PopupMenuItem(value: 'role', child: Text('Changer le rôle')),
+                  PopupMenuItem(value: 'permission', child: Text('Changer les permissions')),
                   PopupMenuItem(value: 'remove', child: Text('Retirer du projet')),
                 ],
               )
