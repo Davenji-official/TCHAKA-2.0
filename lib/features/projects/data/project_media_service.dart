@@ -87,6 +87,12 @@ class ProjectMediaService {
         );
   }
 
+  /// URL publique stable — le bucket project-media est public
+  /// (migration 061), donc pas besoin de signer ni de renouveler.
+  static String getPublicUrl(String storagePath) {
+    return _client.storage.from(_bucket).getPublicUrl(storagePath);
+  }
+
   /// Supprime le fichier du Storage.
   static Future<void> deleteStorageFile({
     required String storagePath,
