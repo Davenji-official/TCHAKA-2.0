@@ -33,6 +33,23 @@ class CollaborationService {
     return _singleRow(response);
   }
 
+  /// Owner/Admin/Editor/Member/Viewer — what the member is ALLOWED to
+  /// do, independent of `role` (which just describes what they do).
+  static Future<void> setMemberPermission({
+    required String projectId,
+    required String profileId,
+    required String permissionLevel,
+  }) async {
+    await _client.rpc(
+      'set_project_member_permission',
+      params: {
+        'p_project_id': projectId,
+        'p_member_profile_id': profileId,
+        'p_permission_level': permissionLevel,
+      },
+    );
+  }
+
   static Future<Map<String, dynamic>> removeMember({
     required String projectId,
     required String profileId,
