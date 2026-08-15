@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../matching/presentation/project_matches_screen.dart';
 import '../data/project_application_service.dart';
 import '../data/project_engagement_service.dart';
 import '../data/project_funding_service.dart';
+import '../data/project_media_service.dart';
 import '../data/project_service.dart';
 
 class ProjectDetailScreen extends StatefulWidget {
@@ -25,6 +27,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
   static const Color _yellow = Color(0xFFFFD54A);
 
   Map<String, dynamic>? _project;
+  bool _coverUploading = false;
   ProjectFundingStats? _fundingStats;
   Map<String, dynamic>? _myApplication;
 
@@ -569,10 +572,121 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
                 ),
               ),
             ),
+            if (_isProjectOwner)
+              Positioned(
+                right: 12,
+                top: 50,
+                child: Material(
+                  color: Colors.black.withValues(alpha: 0.55),
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    tooltip: 'Changer la photo de couverture',
+                    onPressed: _coverUploading
+                        ? null
+                        : _showCoverPickerSheet,
+                    icon: _coverUploading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: _yellow,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.camera_alt_outlined,
+                            color: _yellow,
+                          ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _pickAndUploadCover(ImageSource source) async {
+    if (_coverUploading) return;
+
+    final picked = await ImagePicker().pickImage(
+      source: source,
+      imageQuality: 85,
+      maxWidth: 1600,
+    );
+
+    if (picked == null || !mounted) return;
+
+    setState(() {
+      _coverUploading = true;
+    });
+
+    try {
+      final bytes = await picked.readAsBytes();
+
+      final storagePath = await ProjectMediaService.uploadProjectImage(
+        projectId: widget.projectId,
+        bytes: bytes,
+        fileName: picked.name,
+        mimeType: picked.mimeType ?? 'image/jpeg',
+      );
+
+      final publicUrl = ProjectMediaService.getPublicUrl(storagePath);
+
+      await ProjectService.updateProject(
+        projectId: widget.projectId,
+        coverImageUrl: publicUrl,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _project = {
+          ...?_project,
+          'cover_image_url': publicUrl,
+        };
+        _coverUploading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        _coverUploading = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Impossible de mettre à jour la photo.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _showCoverPickerSheet() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Prendre une photo'),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choisir depuis la galerie'),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (source != null) {
+      _pickAndUploadCover(source);
+    }
   }
 
   Widget _buildCover(String? imageUrl) {
