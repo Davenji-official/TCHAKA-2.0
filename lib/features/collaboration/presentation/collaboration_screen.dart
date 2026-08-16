@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../projects/data/project_service.dart';
 import '../../status/presentation/status_bar.dart';
+import '../../workspace/presentation/project_activity_screen.dart';
 import '../../workspace/presentation/project_channels_screen.dart';
 import '../../workspace/presentation/project_files_screen.dart';
 import '../../workspace/presentation/project_tasks_screen.dart';
@@ -340,6 +341,19 @@ class _CollaborationScreenState extends State<CollaborationScreen> {
               );
             },
             icon: const Icon(Icons.folder_outlined),
+          ),
+          IconButton(
+            tooltip: 'Activité',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ProjectActivityScreen(
+                    projectId: widget.projectId,
+                  ),
+                ),
+              );
+            },
+            icon: const Icon(Icons.history_rounded),
           ),
         ],
       ),
