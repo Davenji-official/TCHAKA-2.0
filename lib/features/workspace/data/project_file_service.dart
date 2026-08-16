@@ -1,6 +1,8 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'activity_service.dart';
+
 class ProjectFileService {
   ProjectFileService._();
 
@@ -102,6 +104,12 @@ class ProjectFileService {
       'file_size_bytes': picked.size,
       'uploaded_by': user.id,
     });
+
+    await ActivityService.log(
+      projectId: projectId,
+      actionType: 'file_uploaded',
+      description: 'a ajouté le fichier « ${picked.name} »',
+    );
   }
 
   static String? _guessMimeType(String? extension) {
