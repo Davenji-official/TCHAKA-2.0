@@ -242,26 +242,62 @@ class _TchakaProjectCardState
         Positioned(
           top: 8,
           right: 8,
-          child: IconButton(
-            tooltip: widget.bookmarked
-                ? 'Retirer des favoris'
-                : 'Enregistrer',
-            onPressed: widget.onBookmark,
-            style: IconButton.styleFrom(
-              backgroundColor:
-                  Colors.black.withValues(
-                alpha: 0.55,
-              ),
-              foregroundColor:
+          child: Row(
+            children: [
+              if (widget.project['from_followed_creator'] == true) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(30),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.how_to_reg_rounded,
+                        size: 14,
+                        color: TchakaTheme.tchakaYellow,
+                      ),
+                      SizedBox(width: 4),
+                      Text(
+                        'Suivi',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              IconButton(
+                tooltip: widget.bookmarked
+                    ? 'Retirer des favoris'
+                    : 'Enregistrer',
+                onPressed: widget.onBookmark,
+                style: IconButton.styleFrom(
+                  backgroundColor:
+                      Colors.black.withValues(
+                    alpha: 0.55,
+                  ),
+                  foregroundColor:
+                      widget.bookmarked
+                          ? TchakaTheme.tchakaYellow
+                          : Colors.white,
+                ),
+                icon: Icon(
                   widget.bookmarked
-                      ? TchakaTheme.tchakaYellow
-                      : Colors.white,
-            ),
-            icon: Icon(
-              widget.bookmarked
-                  ? Icons.bookmark_rounded
-                  : Icons.bookmark_border_rounded,
-            ),
+                      ? Icons.bookmark_rounded
+                      : Icons.bookmark_border_rounded,
+                ),
+              ),
+            ],
           ),
         ),
         Positioned(
