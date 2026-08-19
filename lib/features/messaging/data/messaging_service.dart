@@ -10,12 +10,16 @@ class MessagingService {
   static String get _userId {
     final id = _client.auth.currentUser?.id;
     if (id == null) {
-      throw const AuthException('Tu dois être connecté pour utiliser la messagerie.');
+      throw const AuthException(
+        'Tu dois être connecté pour utiliser la messagerie.',
+      );
     }
     return id;
   }
 
-  static Future<List<Map<String, dynamic>>> searchProfiles(String query) async {
+  static Future<List<Map<String, dynamic>>> searchProfiles(
+    String query,
+  ) async {
     final clean = query.trim();
     if (clean.isEmpty) return [];
 
@@ -28,7 +32,9 @@ class MessagingService {
         .limit(20);
 
     return response
-        .map<Map<String, dynamic>>((row) => Map<String, dynamic>.from(row))
+        .map<Map<String, dynamic>>(
+          (row) => Map<String, dynamic>.from(row),
+        )
         .toList();
   }
 
@@ -80,10 +86,16 @@ class MessagingService {
     };
 
     final membersByConversation = <String, List<Map<String, dynamic>>>{};
+
     for (final row in memberRows) {
       final conversationId = row['conversation_id']?.toString();
+
       if (conversationId == null) continue;
-      membersByConversation.putIfAbsent(conversationId, () => []).add({
+
+      membersByConversation.putIfAbsent(
+        conversationId,
+        () => [],
+      ).add({
         ...Map<String, dynamic>.from(row),
         'profile': profileMap[row['profile_id']?.toString()],
       });
@@ -92,7 +104,9 @@ class MessagingService {
     return conversations.map<Map<String, dynamic>>((row) {
       final conversation = Map<String, dynamic>.from(row);
       final id = conversation['id'].toString();
+
       final members = membersByConversation[id] ?? [];
+
       final other = members.cast<Map<String, dynamic>?>().firstWhere(
             (member) => member?['profile_id']?.toString() != userId,
             orElse: () => null,
@@ -100,19 +114,31 @@ class MessagingService {
 
       conversation['members'] = members;
       conversation['other_profile'] = other?['profile'];
+
       conversation['last_read_at'] = members
-          .where((member) => member['profile_id']?.toString() == userId)
+          .where(
+            (member) =>
+                member['profile_id']?.toString() == userId,
+          )
           .map((member) => member['last_read_at'])
           .firstOrNull;
+
       conversation['is_muted'] = members
-          .where((member) => member['profile_id']?.toString() == userId)
-          .map((member) => member['is_muted'] == true)
-          .firstOrNull ?? false;
+              .where(
+                (member) =>
+                    member['profile_id']?.toString() == userId,
+              )
+              .map((member) => member['is_muted'] == true)
+              .firstOrNull ??
+          false;
+
       return conversation;
     }).toList();
   }
 
-  static Future<String> createDirectConversation(String otherProfileId) async {
+  static Future<String> createDirectConversation(
+    String otherProfileId,
+  ) async {
     final userId = _userId;
     final otherId = otherProfileId.trim();
 
@@ -139,12 +165,19 @@ class MessagingService {
 
       for (final conversation in directConversations) {
         final conversationId = conversation['id'].toString();
+
         final members = await _client
             .from('conversation_members')
             .select('profile_id')
             .eq('conversation_id', conversationId);
-        final ids = members.map((row) => row['profile_id']?.toString()).toSet();
-        if (ids.length == 2 && ids.contains(userId) && ids.contains(otherId)) {
+
+        final ids = members
+            .map((row) => row['profile_id']?.toString())
+            .toSet();
+
+        if (ids.length == 2 &&
+            ids.contains(userId) &&
+            ids.contains(otherId)) {
           return conversationId;
         }
       }
@@ -152,7 +185,10 @@ class MessagingService {
 
     final conversation = await _client
         .from('conversations')
-        .insert({'type': 'direct', 'created_by': userId})
+        .insert({
+          'type': 'direct',
+          'created_by': userId,
+        })
         .select('id')
         .single();
 
@@ -160,15 +196,33 @@ class MessagingService {
 
     try {
       await _client.from('conversation_members').insert([
-        {'conversation_id': conversationId, 'profile_id': userId},
-        {'conversation_id': conversationId, 'profile_id': otherId},
+        {
+          'conversation_id': conversationId,
+          'profile_id': userId,
+        },
+        {
+          'conversation_id': conversationId,
+          'profile_id': otherId,
+        },
       ]);
     } catch (_) {
-      await _client.from('conversations').delete().eq('id', conversationId);
+      await _client
+          .from('conversations')
+          .delete()
+          .eq('id', conversationId);
+
       rethrow;
     }
 
     return conversationId;
+  }
+
+  // Compatibility method used by screens that need to
+  // retrieve an existing direct conversation or create one.
+  static Future<String> getOrCreateDirectConversation(
+    String otherProfileId,
+  ) async {
+    return createDirectConversation(otherProfileId);
   }
 
   static Future<List<Map<String, dynamic>>> getMessages(
@@ -176,17 +230,25 @@ class MessagingService {
     int limit = 100,
   }) async {
     final id = conversationId.trim();
-    if (id.isEmpty) throw const FormatException('Conversation invalide.');
+
+    if (id.isEmpty) {
+      throw const FormatException('Conversation invalide.');
+    }
 
     final response = await _client
         .from('messages')
-        .select('id, conversation_id, sender_id, reply_to_id, content, message_type, created_at, edited_at, deleted_at')
+        .select(
+          'id, conversation_id, sender_id, reply_to_id, '
+          'content, message_type, created_at, edited_at, deleted_at',
+        )
         .eq('conversation_id', id)
         .order('created_at', ascending: true)
         .limit(limit);
 
     final messages = response
-        .map<Map<String, dynamic>>((row) => Map<String, dynamic>.from(row))
+        .map<Map<String, dynamic>>(
+          (row) => Map<String, dynamic>.from(row),
+        )
         .toList();
 
     final senderIds = messages
@@ -199,7 +261,9 @@ class MessagingService {
 
     final profiles = await _client
         .from('profiles')
-        .select('id, username, full_name, avatar_url, is_verified')
+        .select(
+          'id, username, full_name, avatar_url, is_verified',
+        )
         .inFilter('id', senderIds);
 
     final profileMap = <String, Map<String, dynamic>>{
@@ -208,7 +272,8 @@ class MessagingService {
     };
 
     for (final message in messages) {
-      message['sender_profile'] = profileMap[message['sender_id']?.toString()];
+      message['sender_profile'] =
+          profileMap[message['sender_id']?.toString()];
     }
 
     return messages;
@@ -221,13 +286,25 @@ class MessagingService {
     String? replyToId,
   }) async {
     final text = content.trim();
+
     if (messageType == 'text' && text.isEmpty) {
-      throw const FormatException('Le message ne peut pas être vide.');
+      throw const FormatException(
+        'Le message ne peut pas être vide.',
+      );
     }
 
-    final allowedTypes = {'text', 'image', 'video', 'file', 'system'};
+    const allowedTypes = {
+      'text',
+      'image',
+      'video',
+      'file',
+      'system',
+    };
+
     if (!allowedTypes.contains(messageType)) {
-      throw const FormatException('Type de message invalide.');
+      throw const FormatException(
+        'Type de message invalide.',
+      );
     }
 
     final data = <String, dynamic>{
@@ -241,14 +318,25 @@ class MessagingService {
       data['reply_to_id'] = replyToId.trim();
     }
 
-    final response = await _client.from('messages').insert(data).select().single();
+    final response = await _client
+        .from('messages')
+        .insert(data)
+        .select()
+        .single();
+
     return Map<String, dynamic>.from(response);
   }
 
-  static Future<void> markConversationRead(String conversationId) async {
+  static Future<void> markConversationRead(
+    String conversationId,
+  ) async {
     await _client
         .from('conversation_members')
-        .update({'last_read_at': DateTime.now().toUtc().toIso8601String()})
+        .update({
+          'last_read_at': DateTime.now()
+              .toUtc()
+              .toIso8601String(),
+        })
         .eq('conversation_id', conversationId)
         .eq('profile_id', _userId);
   }
@@ -258,22 +346,35 @@ class MessagingService {
     required String content,
   }) async {
     final text = content.trim();
-    if (text.isEmpty) throw const FormatException('Le message ne peut pas être vide.');
+
+    if (text.isEmpty) {
+      throw const FormatException(
+        'Le message ne peut pas être vide.',
+      );
+    }
 
     await _client
         .from('messages')
         .update({
           'content': text,
-          'edited_at': DateTime.now().toUtc().toIso8601String(),
+          'edited_at': DateTime.now()
+              .toUtc()
+              .toIso8601String(),
         })
         .eq('id', messageId)
         .eq('sender_id', _userId);
   }
 
-  static Future<void> deleteMessage(String messageId) async {
+  static Future<void> deleteMessage(
+    String messageId,
+  ) async {
     await _client
         .from('messages')
-        .update({'deleted_at': DateTime.now().toUtc().toIso8601String()})
+        .update({
+          'deleted_at': DateTime.now()
+              .toUtc()
+              .toIso8601String(),
+        })
         .eq('id', messageId)
         .eq('sender_id', _userId);
   }
@@ -282,7 +383,10 @@ class MessagingService {
     String conversationId,
     void Function() onChange,
   ) {
-    final channel = _client.channel('tchaka:messages:$conversationId');
+    final channel = _client.channel(
+      'tchaka:messages:$conversationId',
+    );
+
     channel.onPostgresChanges(
       event: PostgresChangeEvent.all,
       schema: 'public',
@@ -294,11 +398,15 @@ class MessagingService {
       ),
       callback: (_) => onChange(),
     );
+
     channel.subscribe();
+
     return channel;
   }
 
-  static Future<void> unsubscribe(RealtimeChannel channel) async {
+  static Future<void> unsubscribe(
+    RealtimeChannel channel,
+  ) async {
     await _client.removeChannel(channel);
   }
 }
