@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../theme/app_theme.dart';
+import '../../urgent/presentation/urgent_detail_screen.dart';
 import '../data/notification_service.dart';
 
 class NotificationsScreen extends StatefulWidget {
@@ -143,6 +144,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     if (entityType == 'project') {
       context.push('/projects/$entityId');
+    } else if (entityType == 'urgent_need') {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => UrgentDetailScreen(urgencyId: entityId),
+        ),
+      );
     }
   }
 
@@ -518,6 +525,8 @@ class _NotificationTile extends StatelessWidget {
         return (Icons.groups_rounded, TchakaTheme.tchakaYellow);
       case 'verification':
         return (Icons.verified_rounded, TchakaTheme.success);
+      case 'urgent':
+        return (Icons.warning_amber_rounded, TchakaTheme.danger);
       default:
         return (Icons.info_rounded, TchakaTheme.textMuted);
     }
