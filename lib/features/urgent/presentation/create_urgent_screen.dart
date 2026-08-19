@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../theme/app_theme.dart';
+import '../../profile/data/skill_service.dart';
 import '../data/urgent_service.dart';
 import '../domain/urgent_need.dart';
 
@@ -20,7 +21,30 @@ class _CreateUrgentScreenState extends State<CreateUrgentScreen> {
   UrgentSeverity _severity = UrgentSeverity.high;
   final Set<UrgentTargetType> _targets = {UrgentTargetType.nearby};
 
+  List<Map<String, dynamic>> _allSkills = [];
+  final Set<String> _requiredSkillIds = {};
+
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSkills();
+  }
+
+  Future<void> _loadSkills() async {
+    try {
+      final skills = await SkillService.getAllSkills();
+
+      if (mounted) {
+        setState(() {
+          _allSkills = skills;
+        });
+      }
+    } catch (_) {
+      // La création reste possible même sans la liste de compétences.
+    }
+  }
 
   @override
   void dispose() {
@@ -57,6 +81,7 @@ class _CreateUrgentScreenState extends State<CreateUrgentScreen> {
             ? null
             : _locationController.text,
         targetTypes: _targets.toList(),
+        requiredSkillIds: _requiredSkillIds.toList(),
       );
 
       if (mounted) Navigator.of(context).pop(true);
@@ -175,6 +200,42 @@ class _CreateUrgentScreenState extends State<CreateUrgentScreen> {
                 );
               }).toList(),
             ),
+            if (_allSkills.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              Text(
+                'Compétences recherchées (optionnel)',
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Les personnes qui ont ces compétences seront '
+                'notifiées en priorité.',
+                style: TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _allSkills.map((skill) {
+                  final id = skill['id'] as String;
+                  final name = skill['name'] as String? ?? '';
+
+                  return FilterChip(
+                    label: Text(name),
+                    selected: _requiredSkillIds.contains(id),
+                    onSelected: (selected) {
+                      setState(() {
+                        if (selected) {
+                          _requiredSkillIds.add(id);
+                        } else {
+                          _requiredSkillIds.remove(id);
+                        }
+                      });
+                    },
+                  );
+                }).toList(),
+              ),
+            ],
             const SizedBox(height: 28),
             SizedBox(
               height: 52,
