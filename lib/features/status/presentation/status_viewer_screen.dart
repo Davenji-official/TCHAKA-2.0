@@ -158,6 +158,47 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
     });
   }
 
+  Future<void> _repost() async {
+    _progressController.stop();
+
+    try {
+      await StatusService.repostStatus(_currentStatus);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Partagé dans ton statut.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Impossible de partager.')),
+        );
+      }
+    }
+
+    if (mounted) {
+      _progressController.forward();
+    }
+  }
+
+  Future<void> _openComments() async {
+    _progressController.stop();
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.black87,
+      builder: (context) => _CommentsSheet(
+        statusId: _currentStatus['id'] as String,
+      ),
+    );
+
+    if (mounted) {
+      _progressController.forward();
+    }
+  }
+
   Future<void> _reply() async {
     _progressController.stop();
 
@@ -353,12 +394,43 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(
-                      name,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          name,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (status['repost_of_status_id'] != null)
+                          Builder(
+                            builder: (context) {
+                              final original =
+                                  status['repost_of_author']
+                                      as Map<String, dynamic>?;
+                              final originalName =
+                                  (original?['full_name'] as String?)
+                                          ?.trim()
+                                          .isNotEmpty ==
+                                      true
+                                  ? original!['full_name'] as String
+                                  : (original?['username'] as String?);
+
+                              return Text(
+                                originalName != null
+                                    ? 'Repartagé de $originalName'
+                                    : 'Statut repartagé',
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 11,
+                                ),
+                              );
+                            },
+                          ),
+                      ],
                     ),
                   ),
                   if (isMine)
@@ -424,7 +496,237 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                     '${status['like_count'] ?? 0}',
                     style: const TextStyle(color: Colors.white),
                   ),
+                  const SizedBox(width: 10),
+                  IconButton(
+                    onPressed: _openComments,
+                    icon: const Icon(
+                      Icons.mode_comment_outlined,
+                      color: Colors.white,
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: _repost,
+                    icon: const Icon(
+                      Icons.repeat_rounded,
+                      color: Colors.white,
+                    ),
+                  ),
                 ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CommentsSheet extends StatefulWidget {
+  const _CommentsSheet({required this.statusId});
+
+  final String statusId;
+
+  @override
+  State<_CommentsSheet> createState() => _CommentsSheetState();
+}
+
+class _CommentsSheetState extends State<_CommentsSheet> {
+  final _controller = TextEditingController();
+  final List<Map<String, dynamic>> _comments = [];
+
+  bool _loading = true;
+  bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final comments = await StatusService.getComments(widget.statusId);
+
+      if (!mounted) return;
+
+      setState(() {
+        _comments
+          ..clear()
+          ..addAll(comments);
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _send() async {
+    if (_controller.text.trim().isEmpty || _sending) return;
+
+    setState(() => _sending = true);
+
+    final content = _controller.text;
+    _controller.clear();
+
+    try {
+      await StatusService.addComment(
+        statusId: widget.statusId,
+        content: content,
+      );
+      await _load();
+    } catch (_) {
+      // Best-effort.
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: SizedBox(
+        height: MediaQuery.of(context).size.height * 0.6,
+        child: Column(
+          children: [
+            const SizedBox(height: 8),
+            Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.white38,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Commentaires',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            Expanded(
+              child: _loading
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white54,
+                      ),
+                    )
+                  : _comments.isEmpty
+                  ? const Center(
+                      child: Text(
+                        'Sois le premier à commenter.',
+                        style: TextStyle(color: Colors.white54),
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      itemCount: _comments.length,
+                      itemBuilder: (context, index) {
+                        final comment = _comments[index];
+                        final author =
+                            comment['author'] as Map<String, dynamic>?;
+                        final name =
+                            (author?['full_name'] as String?)
+                                    ?.trim()
+                                    .isNotEmpty ==
+                                true
+                            ? author!['full_name'] as String
+                            : (author?['username'] as String? ??
+                                  'Utilisateur');
+
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              CircleAvatar(
+                                radius: 15,
+                                backgroundImage:
+                                    (author?['avatar_url'] as String?)
+                                            ?.trim()
+                                            .isNotEmpty ==
+                                        true
+                                    ? NetworkImage(
+                                        author!['avatar_url'] as String,
+                                      )
+                                    : null,
+                                child:
+                                    (author?['avatar_url'] as String?)
+                                            ?.trim()
+                                            .isNotEmpty !=
+                                        true
+                                    ? const Icon(Icons.person, size: 14)
+                                    : null,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: RichText(
+                                  text: TextSpan(
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                    ),
+                                    children: [
+                                      TextSpan(
+                                        text: '$name  ',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      TextSpan(
+                                        text: comment['content'] as String?,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+            ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _controller,
+                        style: const TextStyle(color: Colors.white),
+                        decoration: const InputDecoration(
+                          hintText: 'Écris un commentaire...',
+                          hintStyle: TextStyle(color: Colors.white54),
+                          enabledBorder: UnderlineInputBorder(
+                            borderSide: BorderSide(color: Colors.white24),
+                          ),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: _sending ? null : _send,
+                      icon: const Icon(
+                        Icons.send_rounded,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
