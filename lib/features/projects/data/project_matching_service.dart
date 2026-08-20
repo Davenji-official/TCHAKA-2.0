@@ -3,20 +3,22 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class ProjectMatchingService {
   ProjectMatchingService._();
 
-  /// Retourne les compétences du profil connecté.
+  /// Client Supabase récupéré uniquement lorsqu'il est nécessaire.
   ///
-  /// Le client Supabase est créé uniquement lorsque cette méthode
-  /// est appelée. Cela permet aux méthodes de calcul pur d'être
-  /// utilisées dans les tests unitaires sans initialiser Supabase.
+  /// Cela évite d'accéder à Supabase lors du chargement de la classe,
+  /// notamment pendant les tests unitaires.
+  static SupabaseClient get _client =>
+      Supabase.instance.client;
+
+  /// Retourne les compétences du profil connecté.
   static Future<List<Map<String, dynamic>>> getMySkills() async {
-    final client = Supabase.instance.client;
-    final userId = client.auth.currentUser?.id;
+    final userId = _client.auth.currentUser?.id;
 
     if (userId == null) {
       return [];
     }
 
-    final response = await client
+    final response = await _client
         .from('user_skills')
         .select(
           'skill_id, proficiency, skills(id, name, slug, category)',
@@ -60,10 +62,12 @@ class ProjectMatchingService {
 
       final proficiency = _number(item['proficiency']);
 
-      userSkillIds[skillId] = proficiency.clamp(1, 5).toDouble();
+      userSkillIds[skillId] =
+          proficiency.clamp(1, 5).toDouble();
     }
 
-    final requiredSkills = _extractRequiredSkillIds(project);
+    final requiredSkills =
+        _extractRequiredSkillIds(project);
 
     // Aucun skill utilisateur valide.
     if (userSkillIds.isEmpty) {
@@ -77,7 +81,7 @@ class ProjectMatchingService {
     }
 
     // Aucun skill requis par le projet :
-    // on utilise engagement + impact.
+    // engagement + impact.
     if (requiredSkills.isEmpty) {
       return (_fallbackProjectScore(project) + followBonus)
           .clamp(0, 100)
@@ -98,7 +102,8 @@ class ProjectMatchingService {
       proficiencyTotal += proficiency / 5;
     }
 
-    final coverage = matched / requiredSkills.length;
+    final coverage =
+        matched / requiredSkills.length;
 
     final proficiencyScore = matched == 0
         ? 0.0
@@ -128,7 +133,7 @@ class ProjectMatchingService {
     return score.clamp(0, 100).toDouble();
   }
 
-  /// 10 points si l'utilisateur suit le créateur.
+  /// Donne 10 points si l'utilisateur suit le créateur du projet.
   static double _followBonus(
     Map<String, dynamic> project,
     Set<String> followedCreatorIds,
@@ -165,7 +170,8 @@ class ProjectMatchingService {
       return <String, dynamic>{
         ...project,
         'match_score': score,
-        'from_followed_creator': followedCreatorIds.contains(
+        'from_followed_creator':
+            followedCreatorIds.contains(
           project['creator_id']?.toString() ?? '',
         ),
       };
@@ -193,7 +199,8 @@ class ProjectMatchingService {
       userSkills: userSkills,
       followedCreatorIds: followedCreatorIds,
     ).where((project) {
-      return _number(project['match_score']) >= minimumScore;
+      return _number(project['match_score']) >=
+          minimumScore;
     }).toList();
   }
 
@@ -202,7 +209,7 @@ class ProjectMatchingService {
   /// Ordre de priorité :
   /// 1. required_skill_ids
   /// 2. skill_ids
-  /// 3. project_skills[].skill_id
+  /// 3. project_skills
   static List<String> _extractRequiredSkillIds(
     Map<String, dynamic> project,
   ) {
@@ -224,7 +231,8 @@ class ProjectMatchingService {
       }
     }
 
-    final projectSkills = project['project_skills'];
+    final projectSkills =
+        project['project_skills'];
 
     if (projectSkills is List) {
       return projectSkills
@@ -245,8 +253,7 @@ class ProjectMatchingService {
 
   /// Score de secours lorsqu'aucune compétence n'est requise.
   ///
-  /// Engagement : 50 %
-  /// Impact : 50 %
+  /// 50 % engagement + 50 % impact.
   static double _fallbackProjectScore(
     Map<String, dynamic> project,
   ) {
