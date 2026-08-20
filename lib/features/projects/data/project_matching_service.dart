@@ -1,382 +1,265 @@
-import 'package:flutter_test/flutter_test.dart';
-import 'package:tchaka/features/projects/data/project_matching_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-void main() {
-  group('ProjectMatchingService.calculateMatchScore', () {
-    test('returns 0 when user has no skills and follows nobody', () {
-      final score = ProjectMatchingService.calculateMatchScore(
-        project: {
-          'required_skill_ids': <String>['skill-a'],
-        },
-        userSkills: [],
-      );
+class ProjectMatchingService {
+ProjectMatchingService._();
 
-      expect(score, 0);
-    });
+static final SupabaseClient _client = Supabase.instance.client;
 
-    test('calculates partial skill coverage correctly', () {
-      final score = ProjectMatchingService.calculateMatchScore(
-        project: {
-          'creator_id': 'creator-1',
-          'required_skill_ids': <String>['skill-a', 'skill-b'],
-          'feed_score': 50,
-          'impact_score': 20,
-        },
-        userSkills: [
-          {
-            'skill_id': 'skill-a',
-            'proficiency': 5,
-          },
-          {
-            'skill_id': 'skill-unrelated',
-            'proficiency': 5,
-          },
-        ],
-      );
+/// Retourne les compétences du profil connecté.
+static Future<List<Map<String, dynamic>>> getMySkills() async {
+final userId = _client.auth.currentUser?.id;
 
-      // Coverage: 1/2 * 55 = 27.5
-      // Proficiency: 5/5 * 15 = 15
-      // Engagement: 50/100 * 10 = 5
-      // Impact: 20/100 * 10 = 2
-      // Follow: 0
-      // Total = 49.5
-      expect(score, closeTo(49.5, 0.001));
-    });
+if (userId == null) {  
+  return [];  
+}  
 
-    test('adds exactly 10 points for a followed creator', () {
-      final project = {
-        'creator_id': 'creator-1',
-        'required_skill_ids': <String>['skill-a', 'skill-b'],
-        'feed_score': 50,
-        'impact_score': 20,
-      };
+final response = await _client  
+    .from('user_skills')  
+    .select(  
+      'skill_id, proficiency, skills(id, name, slug, category)',  
+    )  
+    .eq('profile_id', userId);  
 
-      final userSkills = [
-        {
-          'skill_id': 'skill-a',
-          'proficiency': 5,
-        },
-      ];
+return List<Map<String, dynamic>>.from(response);
 
-      final withoutFollow =
-          ProjectMatchingService.calculateMatchScore(
-        project: project,
-        userSkills: userSkills,
-      );
+}
 
-      final withFollow =
-          ProjectMatchingService.calculateMatchScore(
-        project: project,
-        userSkills: userSkills,
-        followedCreatorIds: {'creator-1'},
-      );
+/// Calcule la pertinence d'un projet par rapport aux compétences
+/// de l'utilisateur et à son réseau.
+///
+/// Le score est volontairement transparent :
+/// - 55 % : couverture des compétences demandées
+/// - 15 % : niveau de maîtrise
+/// - 10 % : abonnement au créateur du projet
+/// - 10 % : activité/engagement du projet
+/// - 10 % : impact du projet
+static double calculateMatchScore({
+required Map<String, dynamic> project,
+required List<Map<String, dynamic>> userSkills,
+Set<String> followedCreatorIds = const {},
+}) {
+final followBonus = _followBonus(project, followedCreatorIds);
 
-      expect(
-        withFollow - withoutFollow,
-        closeTo(10, 0.001),
-      );
-    });
+if (userSkills.isEmpty) {  
+  return followBonus;  
+}  
 
-    test('does not add follow bonus for another creator', () {
-      final score =
-          ProjectMatchingService.calculateMatchScore(
-        project: {
-          'creator_id': 'creator-1',
-          'required_skill_ids': <String>[],
-        },
-        userSkills: [],
-        followedCreatorIds: {'someone-else'},
-      );
+final userSkillIds = <String, double>{};  
 
-      expect(score, 0);
-    });
+for (final item in userSkills) {  
+  final skillId = item['skill_id']?.toString();  
 
-    test('uses engagement and impact when no skills are required', () {
-      final score =
-          ProjectMatchingService.calculateMatchScore(
-        project: {
-          'creator_id': 'creator-1',
-          'required_skill_ids': <String>[],
-          'feed_score': 80,
-          'impact_score': 40,
-        },
-        userSkills: [
-          {
-            'skill_id': 'skill-x',
-            'proficiency': 3,
-          },
-        ],
-      );
+  if (skillId == null || skillId.isEmpty) {  
+    continue;  
+  }  
 
-      // (0.8 * 0.5 + 0.4 * 0.5) * 100 = 60
-      expect(score, closeTo(60, 0.001));
-    });
+  final proficiency = _number(item['proficiency']);  
 
-    test('uses skill_ids when required_skill_ids is absent', () {
-      final score =
-          ProjectMatchingService.calculateMatchScore(
-        project: {
-          'creator_id': 'creator-1',
-          'skill_ids': <String>['skill-a'],
-          'feed_score': 0,
-          'impact_score': 0,
-        },
-        userSkills: [
-          {
-            'skill_id': 'skill-a',
-            'proficiency': 5,
-          },
-        ],
-      );
+  userSkillIds[skillId] = proficiency.clamp(1, 5).toDouble();  
+}  
 
-      // Full coverage = 55
-      // Full proficiency = 15
-      // Engagement = 0
-      // Impact = 0
-      // Follow = 0
-      // Total = 70
-      expect(score, closeTo(70, 0.001));
-    });
+if (userSkillIds.isEmpty) {  
+  return followBonus;  
+}  
 
-    test('clamps score between 0 and 100', () {
-      final score =
-          ProjectMatchingService.calculateMatchScore(
-        project: {
-          'creator_id': 'creator-1',
-          'required_skill_ids': <String>['skill-a'],
-          'feed_score': 1000000,
-          'impact_score': 1000000,
-        },
-        userSkills: [
-          {
-            'skill_id': 'skill-a',
-            'proficiency': 5,
-          },
-        ],
-        followedCreatorIds: {'creator-1'},
-      );
+final requiredSkills = _extractRequiredSkillIds(project);  
 
-      expect(score, lessThanOrEqualTo(100));
-      expect(score, greaterThanOrEqualTo(0));
-    });
+if (requiredSkills.isEmpty) {  
+  return _fallbackProjectScore(project) + followBonus;  
+}  
 
-    test('clamps proficiency to the 1-5 range', () {
-      final score =
-          ProjectMatchingService.calculateMatchScore(
-        project: {
-          'required_skill_ids': <String>['skill-a'],
-          'feed_score': 0,
-          'impact_score': 0,
-        },
-        userSkills: [
-          {
-            'skill_id': 'skill-a',
-            'proficiency': 100,
-          },
-        ],
-      );
+var matched = 0;  
+var proficiencyTotal = 0.0;  
 
-      expect(score, closeTo(70, 0.001));
-    });
+for (final requiredSkillId in requiredSkills) {  
+  final proficiency = userSkillIds[requiredSkillId];  
 
-    test('ignores invalid skill entries', () {
-      final score =
-          ProjectMatchingService.calculateMatchScore(
-        project: {
-          'required_skill_ids': <String>['skill-a'],
-          'feed_score': 0,
-          'impact_score': 0,
-        },
-        userSkills: [
-          {
-            'skill_id': '',
-            'proficiency': 5,
-          },
-          {
-            'proficiency': 5,
-          },
-        ],
-      );
+  if (proficiency == null) {  
+    continue;  
+  }  
 
-      expect(score, 0);
-    });
-  });
+  matched++;  
+  proficiencyTotal += proficiency / 5;  
+}  
 
-  group('ProjectMatchingService.rankProjects', () {
-    test('sorts projects from most to least relevant', () {
-      final userSkills = [
-        {
-          'skill_id': 'skill-a',
-          'proficiency': 5,
-        },
-      ];
+final coverage = matched / requiredSkills.length;  
 
-      final projects = [
-        {
-          'id': 'low',
-          'creator_id': 'c1',
-          'required_skill_ids': <String>[
-            'skill-a',
-            'skill-b',
-            'skill-c',
-          ],
-        },
-        {
-          'id': 'high',
-          'creator_id': 'c2',
-          'required_skill_ids': <String>[
-            'skill-a',
-          ],
-        },
-      ];
+final proficiencyScore = matched == 0  
+    ? 0.0  
+    : proficiencyTotal / matched;  
 
-      final ranked = ProjectMatchingService.rankProjects(
-        projects: projects,
-        userSkills: userSkills,
-      );
+final engagementScore = _normalize(  
+  _number(  
+    project['feed_score'] ??  
+        project['engagement_score'] ??  
+        project['likes_count'],  
+  ),  
+  100,  
+);  
 
-      expect(ranked.first['id'], 'high');
-      expect(ranked.last['id'], 'low');
-    });
+final impactScore = _normalize(  
+  _number(project['impact_score']),  
+  100,  
+);  
 
-    test('adds match_score to every project', () {
-      final projects = [
-        {
-          'id': 'p1',
-          'creator_id': 'c1',
-          'required_skill_ids': <String>['skill-a'],
-        },
-        {
-          'id': 'p2',
-          'creator_id': 'c2',
-          'required_skill_ids': <String>['skill-b'],
-        },
-      ];
+final score =  
+    (coverage * 55) +  
+    (proficiencyScore * 15) +  
+    (engagementScore * 10) +  
+    (impactScore * 10) +  
+    followBonus;  
 
-      final ranked = ProjectMatchingService.rankProjects(
-        projects: projects,
-        userSkills: [
-          {
-            'skill_id': 'skill-a',
-            'proficiency': 5,
-          },
-        ],
-      );
+return score.clamp(0, 100).toDouble();
 
-      expect(ranked.length, 2);
-      expect(ranked[0].containsKey('match_score'), true);
-      expect(ranked[1].containsKey('match_score'), true);
-    });
+}
 
-    test('flags followed creators correctly', () {
-      final projects = [
-        {
-          'id': 'p1',
-          'creator_id': 'followed',
-        },
-        {
-          'id': 'p2',
-          'creator_id': 'not-followed',
-        },
-      ];
+/// 10 points si l'utilisateur suit le créateur du projet, 0 sinon —
+/// un coup de pouce, pas un classement à part entière : le réseau
+/// social vient après la pertinence des compétences, jamais avant.
+static double _followBonus(
+Map<String, dynamic> project,
+Set<String> followedCreatorIds,
+) {
+if (followedCreatorIds.isEmpty) {
+return 0;
+}
 
-      final ranked = ProjectMatchingService.rankProjects(
-        projects: projects,
-        userSkills: [],
-        followedCreatorIds: {'followed'},
-      );
+final creatorId = project['creator_id']?.toString();  
 
-      final byId = <String, Map<String, dynamic>>{
-        for (final project in ranked)
-          project['id'].toString(): project,
-      };
+if (creatorId == null || creatorId.isEmpty) {  
+  return 0;  
+}  
 
-      expect(
-        byId['p1']?['from_followed_creator'],
-        true,
-      );
+return followedCreatorIds.contains(creatorId) ? 10 : 0;
 
-      expect(
-        byId['p2']?['from_followed_creator'],
-        false,
-      );
-    });
-  });
+}
 
-  group('ProjectMatchingService.getRelevantProjects', () {
-    test('excludes projects below minimum score', () {
-      final userSkills = [
-        {
-          'skill_id': 'skill-a',
-          'proficiency': 5,
-        },
-      ];
+/// Classe les projets du plus pertinent au moins pertinent.
+static List<Map<String, dynamic>> rankProjects({
+required List<Map<String, dynamic>> projects,
+required List<Map<String, dynamic>> userSkills,
+Set<String> followedCreatorIds = const {},
+}) {
+final ranked = projects.map((project) {
+final score = calculateMatchScore(
+project: project,
+userSkills: userSkills,
+followedCreatorIds: followedCreatorIds,
+);
 
-      final projects = [
-        {
-          'id': 'relevant',
-          'creator_id': 'c1',
-          'required_skill_ids': <String>['skill-a'],
-        },
-        {
-          'id': 'irrelevant',
-          'creator_id': 'c2',
-          'required_skill_ids': <String>['skill-z'],
-        },
-      ];
+return {  
+    ...project,  
+    'match_score': score,  
+    'from_followed_creator': followedCreatorIds.contains(  
+      project['creator_id']?.toString() ?? '',  
+    ),  
+  };  
+}).toList();  
 
-      final relevant =
-          ProjectMatchingService.getRelevantProjects(
-        projects: projects,
-        userSkills: userSkills,
-        minimumScore: 25,
-      );
+ranked.sort((a, b) {  
+  final scoreA = _number(a['match_score']);  
+  final scoreB = _number(b['match_score']);  
 
-      expect(
-        relevant.map((project) => project['id']),
-        contains('relevant'),
-      );
+  return scoreB.compareTo(scoreA);  
+});  
 
-      expect(
-        relevant.map((project) => project['id']),
-        isNot(contains('irrelevant')),
-      );
-    });
+return ranked;
 
-    test('uses the default minimum score of 25', () {
-      final projects = [
-        {
-          'id': 'good',
-          'creator_id': 'c1',
-          'required_skill_ids': <String>['skill-a'],
-        },
-        {
-          'id': 'bad',
-          'creator_id': 'c2',
-          'required_skill_ids': <String>['skill-z'],
-        },
-      ];
+}
 
-      final relevant =
-          ProjectMatchingService.getRelevantProjects(
-        projects: projects,
-        userSkills: [
-          {
-            'skill_id': 'skill-a',
-            'proficiency': 5,
-          },
-        ],
-      );
+/// Retourne uniquement les projets suffisamment pertinents.
+static List<Map<String, dynamic>> getRelevantProjects({
+required List<Map<String, dynamic>> projects,
+required List<Map<String, dynamic>> userSkills,
+Set<String> followedCreatorIds = const {},
+double minimumScore = 25,
+}) {
+return rankProjects(
+projects: projects,
+userSkills: userSkills,
+followedCreatorIds: followedCreatorIds,
+).where((project) {
+return _number(project['match_score']) >= minimumScore;
+}).toList();
+}
 
-      expect(
-        relevant.map((project) => project['id']),
-        contains('good'),
-      );
+static List<String> _extractRequiredSkillIds(
+Map<String, dynamic> project,
+) {
+final rawValues = <dynamic>[
+project['required_skill_ids'],
+project['skill_ids'],
+];
 
-      expect(
-        relevant.map((project) => project['id']),
-        isNot(contains('bad')),
-      );
-    });
-  });
+for (final raw in rawValues) {  
+  if (raw is List) {  
+    return raw  
+        .map((value) => value?.toString().trim() ?? '')  
+        .where((value) => value.isNotEmpty)  
+        .toSet()  
+        .toList();  
+  }  
+}  
+
+final projectSkills = project['project_skills'];  
+
+if (projectSkills is List) {  
+  return projectSkills  
+      .whereType<Map>()  
+      .map((skill) {  
+        return skill['skill_id']?.toString() ?? '';  
+      })  
+      .where((value) => value.isNotEmpty)  
+      .toSet()  
+      .toList();  
+}  
+
+return [];
+
+}
+
+static double _fallbackProjectScore(
+Map<String, dynamic> project,
+) {
+final engagement = _normalize(
+_number(
+project['feed_score'] ??
+project['engagement_score'] ??
+project['likes_count'],
+),
+100,
+);
+
+final impact = _normalize(  
+  _number(project['impact_score']),  
+  100,  
+);  
+
+return ((engagement * 0.5) + (impact * 0.5)) * 100;
+
+}
+
+static double _normalize(
+double value,
+double maximum,
+) {
+if (maximum <= 0) {
+return 0;
+}
+
+return (value / maximum).clamp(0, 1).toDouble();
+
+}
+
+static double _number(dynamic value) {
+if (value is num) {
+return value.toDouble();
+}
+
+return double.tryParse(  
+      value?.toString() ?? '',  
+    ) ??  
+    0;
+
+}
 }
