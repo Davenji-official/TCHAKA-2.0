@@ -30,15 +30,146 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 36
+        run: |
+          yes | sdkmanager --licenses || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
       - name: Generate platform files if missing
         run: flutter create --platforms=android,web .
 
-      - name: Bump Android compileSdk for file_picker
+      - name: Configure Android compileSdk 36
+        shell: bash
         run: |
-          sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/' android/app/build.gradle.kts
+          set -e
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          files = [
+              Path("android/app/build.gradle"),
+              Path("android/app/build.gradle.kts"),
+          ]
+
+          for path in files:
+              if not path.exists():
+                  continue
+
+              text = path.read_text()
+
+              replacements = {
+                  "compileSdk = flutter.compileSdkVersion": "compileSdk = 36",
+                  "compileSdk flutter.compileSdkVersion": "compileSdk 36",
+                  "compileSdkVersion flutter.compileSdkVersion": "compileSdkVersion 36",
+              }
+
+              for old, new in replacements.items():
+                  text = text.replace(old, new)
+
+              path.write_text(text)
+
+          print("Application Android configuree avec compileSdk 36.")
+          PY
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Force Flutter Android plugins to compile with SDK 36
+        shell: bash
+        run: |
+          set -e
+
+          PUB_CACHE_PATH="${PUB_CACHE:-$HOME/.pub-cache}"
+
+          echo "Pub cache: $PUB_CACHE_PATH"
+
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          pub_cache = Path(
+              os.environ.get(
+                  "PUB_CACHE",
+                  str(Path.home() / ".pub-cache")
+              )
+          )
+
+          packages = [
+              "file_picker",
+              "flutter_plugin_android_lifecycle",
+          ]
+
+          for package in packages:
+              package_dirs = list(
+                  pub_cache.glob(
+                      f"hosted/pub.dev/{package}-*/android"
+                  )
+              )
+
+              if not package_dirs:
+                  print(f"{package}: aucun module Android trouve.")
+                  continue
+
+              for android_dir in package_dirs:
+                  print(f"Configuration de {android_dir}")
+
+                  for gradle_file in [
+                      android_dir / "build.gradle",
+                      android_dir / "build.gradle.kts",
+                  ]:
+                      if not gradle_file.exists():
+                          continue
+
+                      text = gradle_file.read_text()
+                      original = text
+
+                      replacements = {
+                          "compileSdkVersion flutter.compileSdkVersion":
+                              "compileSdkVersion 36",
+
+                          "compileSdk flutter.compileSdkVersion":
+                              "compileSdk 36",
+
+                          "compileSdk = flutter.compileSdkVersion":
+                              "compileSdk = 36",
+
+                          "compileSdkVersion 34":
+                              "compileSdkVersion 36",
+
+                          "compileSdk 34":
+                              "compileSdk 36",
+
+                          "compileSdk = 34":
+                              "compileSdk = 36",
+
+                          "compileSdkVersion 35":
+                              "compileSdkVersion 36",
+
+                          "compileSdk 35":
+                              "compileSdk 36",
+
+                          "compileSdk = 35":
+                              "compileSdk = 36",
+                      }
+
+                      for old, new in replacements.items():
+                          text = text.replace(old, new)
+
+                      if text != original:
+                          gradle_file.write_text(text)
+                          print(f"Modifie: {gradle_file}")
+
+          print("Plugins Android verifies/configures avec compileSdk 36.")
+          PY
 
       - name: Generate launcher icons
         run: dart run flutter_launcher_icons
@@ -48,6 +179,12 @@ jobs:
 
       - name: Test
         run: flutter test
+
+      - name: Clean Flutter build
+        run: flutter clean
+
+      - name: Install dependencies after clean
+        run: flutter pub get
 
       - name: Build release APK
         run: flutter build apk --release
