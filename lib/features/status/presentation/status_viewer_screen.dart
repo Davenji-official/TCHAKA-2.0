@@ -522,10 +522,12 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
 }
 
 class CommentsSheet extends StatefulWidget {
-  const CommentsSheet({required this.statusId});
+  const CommentsSheet({
+    super.key,
+    required this.statusId,
+  });
 
   final String statusId;
-
   @override
   State<CommentsSheet> createState() => CommentsSheetState();
 }
