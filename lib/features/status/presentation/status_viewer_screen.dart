@@ -189,7 +189,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.black87,
-      builder: (context) => _CommentsSheet(
+      builder: (context) => CommentsSheet(
         statusId: _currentStatus['id'] as String,
       ),
     );
@@ -521,16 +521,16 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
   }
 }
 
-class _CommentsSheet extends StatefulWidget {
-  const _CommentsSheet({required this.statusId});
+class CommentsSheet extends StatefulWidget {
+  const CommentsSheet({required this.statusId});
 
   final String statusId;
 
   @override
-  State<_CommentsSheet> createState() => _CommentsSheetState();
+  State<CommentsSheet> createState() => CommentsSheetState();
 }
 
-class _CommentsSheetState extends State<_CommentsSheet> {
+class CommentsSheetState extends State<CommentsSheet> {
   final _controller = TextEditingController();
   final List<Map<String, dynamic>> _comments = [];
 
