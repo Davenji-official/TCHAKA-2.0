@@ -6,6 +6,7 @@ import '../../projects/data/project_discovery_service.dart';
 import '../../projects/data/project_engagement_service.dart';
 import '../../projects/domain/project_discovery_filter.dart';
 import '../../projects/presentation/widgets/tchaka_project_card.dart';
+import '../../status/presentation/shorts_feed_screen.dart';
 import '../../urgent/presentation/urgent_list_screen.dart';
 
 class ExploreScreen extends StatefulWidget {
@@ -280,6 +281,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
       appBar: AppBar(
         title: const Text('Explorer'),
         actions: [
+          IconButton(
+            tooltip: 'Shorts',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const ShortsFeedScreen(),
+                ),
+              );
+            },
+            icon: const Icon(Icons.play_circle_outline_rounded),
+          ),
           IconButton(
             tooltip: 'Urgences',
             onPressed: () {
