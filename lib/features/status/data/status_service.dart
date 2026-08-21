@@ -8,9 +8,8 @@ class StatusService {
 
   static String? get currentUserId => _client.auth.currentUser?.id;
 
-  /// Personal statuses from people the current user follows, plus their
-  /// own — newest first, already-expired ones excluded server-side.
-  /// The caller groups these by author for the stories bar.
+  /// Retourne les statuts des personnes suivies + les statuts de l'utilisateur.
+  /// Les statuts expirés sont exclus côté serveur.
   static Future<List<Map<String, dynamic>>> getFeedStatuses() async {
     final user = _client.auth.currentUser;
 
@@ -30,6 +29,10 @@ class StatusService {
       ),
     }.toList();
 
+    if (authorIds.isEmpty) {
+      return [];
+    }
+
     final response = await _client
         .from('statuses')
         .select(
@@ -42,7 +45,9 @@ class StatusService {
         .order('created_at', ascending: false);
 
     final statuses = (response as List<dynamic>)
-        .map((item) => Map<String, dynamic>.from(item as Map))
+        .map(
+          (item) => Map<String, dynamic>.from(item as Map),
+        )
         .toList();
 
     await _enrich(statuses);
@@ -50,7 +55,7 @@ class StatusService {
     return statuses;
   }
 
-  /// Statuses posted inside a project's collaboration space.
+  /// Retourne les statuts publiés dans l'espace de collaboration d'un projet.
   static Future<List<Map<String, dynamic>>> getProjectStatuses(
     String projectId,
   ) async {
@@ -65,7 +70,9 @@ class StatusService {
         .order('created_at', ascending: false);
 
     final statuses = (response as List<dynamic>)
-        .map((item) => Map<String, dynamic>.from(item as Map))
+        .map(
+          (item) => Map<String, dynamic>.from(item as Map),
+        )
         .toList();
 
     await _enrich(statuses);
@@ -73,21 +80,73 @@ class StatusService {
     return statuses;
   }
 
-  static Future<void> _enrich(List<Map<String, dynamic>> statuses) async {
+  /// Retourne les Shorts publics et permanents.
+  ///
+  /// Les Shorts utilisent la table `statuses` avec `is_short = true`.
+  /// Ils ne sont donc pas limités à 24 heures comme les stories.
+  static Future<List<Map<String, dynamic>>> getShorts({
+    int limit = 10,
+    int offset = 0,
+  }) async {
+    final safeLimit = limit.clamp(1, 100);
+    final safeOffset = offset < 0 ? 0 : offset;
+
+    final response = await _client
+        .from('statuses')
+        .select(
+          'id, author_id, media_url, media_type, caption, '
+          'created_at, expires_at, repost_of_status_id, is_short',
+        )
+        .eq('is_short', true)
+        .order('created_at', ascending: false)
+        .range(
+          safeOffset,
+          safeOffset + safeLimit - 1,
+        );
+
+    final shorts = (response as List<dynamic>)
+        .map(
+          (item) => Map<String, dynamic>.from(item as Map),
+        )
+        .toList();
+
+    await _enrich(shorts);
+
+    return shorts;
+  }
+
+  /// Enrichit les statuts avec :
+  /// - profil de l'auteur
+  /// - nombre de likes
+  /// - like de l'utilisateur courant
+  /// - statut vu/non vu
+  /// - auteur du statut original en cas de repost.
+  static Future<void> _enrich(
+    List<Map<String, dynamic>> statuses,
+  ) async {
     if (statuses.isEmpty) {
       return;
     }
 
     final me = currentUserId;
 
-    final ids = statuses.map((s) => s['id'] as String).toList();
+    final ids = statuses
+        .map((s) => s['id'])
+        .whereType<String>()
+        .toList();
+
     final authorIds = statuses
-        .map((s) => s['author_id'] as String)
+        .map((s) => s['author_id'])
+        .whereType<String>()
         .toSet()
         .toList();
 
+    if (ids.isEmpty) {
+      return;
+    }
+
     final repostOriginalIds = statuses
-        .map((s) => s['repost_of_status_id'] as String?)
+        .map((s) => s['repost_of_status_id'])
         .whereType<String>()
         .toSet()
         .toList();
@@ -101,42 +160,58 @@ class StatusService {
           .inFilter('id', repostOriginalIds);
 
       final originalAuthorIds = (originals as List<dynamic>)
-          .map((row) => (row as Map)['author_id'] as String)
+          .map(
+            (row) => (row as Map)['author_id'] as String,
+          )
           .toSet()
           .toList();
 
       if (originalAuthorIds.isNotEmpty) {
         final originalAuthorProfiles = await _client
             .from('public_profiles')
-            .select('id, username, full_name')
+            .select('id, username, full_name, avatar_url')
             .inFilter('id', originalAuthorIds);
 
-        final profilesByAuthorId = <String, Map<String, dynamic>>{
-          for (final profile in (originalAuthorProfiles as List<dynamic>))
-            (profile as Map)['id'] as String: Map<String, dynamic>.from(
-              profile,
-            ),
+        final profilesByAuthorId =
+            <String, Map<String, dynamic>>{
+          for (final profile
+              in (originalAuthorProfiles as List<dynamic>))
+            (profile as Map)['id'] as String:
+                Map<String, dynamic>.from(profile),
         };
 
         originalAuthorsById = {
           for (final row in originals)
             (row as Map)['id'] as String:
-                profilesByAuthorId[(row)['author_id']] ?? {},
+                profilesByAuthorId[row['author_id']] ?? {},
         };
       }
     }
 
-    final profilesResponse = await _client
-        .from('public_profiles')
-        .select('id, username, full_name, avatar_url')
-        .inFilter('id', authorIds);
+    if (authorIds.isNotEmpty) {
+      final profilesResponse = await _client
+          .from('public_profiles')
+          .select(
+            'id, username, full_name, avatar_url',
+          )
+          .inFilter('id', authorIds);
 
-    final profilesById = <String, Map<String, dynamic>>{
-      for (final profile in (profilesResponse as List<dynamic>))
-        (profile as Map)['id'] as String: Map<String, dynamic>.from(
-          profile,
-        ),
-    };
+      final profilesById =
+          <String, Map<String, dynamic>>{
+        for (final profile
+            in (profilesResponse as List<dynamic>))
+          (profile as Map)['id'] as String:
+              Map<String, dynamic>.from(profile),
+      };
+
+      for (final status in statuses) {
+        final authorId = status['author_id'];
+
+        if (authorId is String) {
+          status['author'] = profilesById[authorId];
+        }
+      }
+    }
 
     final likesResponse = await _client
         .from('status_likes')
@@ -148,8 +223,15 @@ class StatusService {
 
     for (final row in (likesResponse as List<dynamic>)) {
       final map = row as Map;
-      final statusId = map['status_id'] as String;
-      likeCounts[statusId] = (likeCounts[statusId] ?? 0) + 1;
+
+      final statusId = map['status_id'];
+
+      if (statusId is! String) {
+        continue;
+      }
+
+      likeCounts[statusId] =
+          (likeCounts[statusId] ?? 0) + 1;
 
       if (me != null && map['profile_id'] == me) {
         likedByMe.add(statusId);
@@ -166,37 +248,53 @@ class StatusService {
           .inFilter('status_id', ids);
 
       viewedByMe = (viewsResponse as List<dynamic>)
-          .map((row) => (row as Map)['status_id'] as String)
+          .map(
+            (row) => (row as Map)['status_id'],
+          )
+          .whereType<String>()
           .toSet();
     }
 
     for (final status in statuses) {
-      final id = status['id'] as String;
-      status['author'] = profilesById[status['author_id']];
+      final id = status['id'];
+
+      if (id is! String) {
+        continue;
+      }
+
       status['like_count'] = likeCounts[id] ?? 0;
       status['liked_by_me'] = likedByMe.contains(id);
       status['viewed_by_me'] = viewedByMe.contains(id);
 
-      final repostOfId = status['repost_of_status_id'] as String?;
-      if (repostOfId != null) {
-        status['repost_of_author'] = originalAuthorsById[repostOfId];
+      final repostOfId =
+          status['repost_of_status_id'];
+
+      if (repostOfId is String) {
+        status['repost_of_author'] =
+            originalAuthorsById[repostOfId];
       }
     }
   }
 
+  /// Crée un nouveau statut.
   static Future<String> createStatus({
     required XFile media,
     required String mediaType,
     String? caption,
     String? projectId,
+    bool isShort = false,
   }) async {
     final user = _client.auth.currentUser;
 
     if (user == null) {
-      throw const AuthException('Utilisateur non authentifié.');
+      throw const AuthException(
+        'Utilisateur non authentifié.',
+      );
     }
 
-    final extension = mediaType == 'video' ? 'mp4' : 'jpg';
+    final extension =
+        mediaType == 'video' ? 'mp4' : 'jpg';
+
     final path =
         '${user.id}/${DateTime.now().millisecondsSinceEpoch}.$extension';
 
@@ -208,7 +306,9 @@ class StatusService {
           path,
           bytes,
           fileOptions: FileOptions(
-            contentType: mediaType == 'video' ? 'video/mp4' : 'image/jpeg',
+            contentType: mediaType == 'video'
+                ? 'video/mp4'
+                : 'image/jpeg',
           ),
         );
 
@@ -220,9 +320,11 @@ class StatusService {
         .from('statuses')
         .insert({
           'author_id': user.id,
-          if (projectId != null) 'project_id': projectId,
+          if (projectId != null)
+            'project_id': projectId,
           'media_url': publicUrl,
           'media_type': mediaType,
+          if (isShort) 'is_short': true,
           if (caption?.trim().isNotEmpty == true)
             'caption': caption!.trim(),
         })
@@ -232,16 +334,20 @@ class StatusService {
     return response['id'] as String;
   }
 
-  /// Reposts an existing status to the current user's own story.
-  /// Copies the media/caption rather than referencing it live, so the
-  /// repost keeps working even after the original expires — each copy
-  /// runs its own independent 24h clock.
-  static Future<String> repostStatus(Map<String, dynamic> original) async {
+  /// Reposte un statut existant dans le statut de l'utilisateur.
+  static Future<String> repostStatus(
+    Map<String, dynamic> original,
+  ) async {
     final user = _client.auth.currentUser;
 
     if (user == null) {
-      throw const AuthException('Utilisateur non authentifié.');
+      throw const AuthException(
+        'Utilisateur non authentifié.',
+      );
     }
+
+    final originalId = original['repost_of_status_id'] ??
+        original['id'];
 
     final response = await _client
         .from('statuses')
@@ -249,9 +355,10 @@ class StatusService {
           'author_id': user.id,
           'media_url': original['media_url'],
           'media_type': original['media_type'],
-          if (original['caption'] != null) 'caption': original['caption'],
-          'repost_of_status_id':
-              original['repost_of_status_id'] ?? original['id'],
+          if (original['caption'] != null)
+            'caption': original['caption'],
+          if (originalId is String)
+            'repost_of_status_id': originalId,
         })
         .select('id')
         .single();
@@ -259,7 +366,10 @@ class StatusService {
     return response['id'] as String;
   }
 
-  static Future<void> markViewed(String statusId) async {
+  /// Marque un statut comme vu.
+  static Future<void> markViewed(
+    String statusId,
+  ) async {
     final user = _client.auth.currentUser;
 
     if (user == null) {
@@ -272,7 +382,10 @@ class StatusService {
     });
   }
 
-  static Future<bool> toggleLike(String statusId) async {
+  /// Active/désactive le like d'un statut.
+  static Future<bool> toggleLike(
+    String statusId,
+  ) async {
     final user = _client.auth.currentUser;
 
     if (user == null) {
@@ -304,10 +417,17 @@ class StatusService {
     return true;
   }
 
-  static Future<void> deleteStatus(String statusId) async {
-    await _client.from('statuses').delete().eq('id', statusId);
+  /// Supprime un statut.
+  static Future<void> deleteStatus(
+    String statusId,
+  ) async {
+    await _client
+        .from('statuses')
+        .delete()
+        .eq('id', statusId);
   }
 
+  /// Retourne les personnes ayant vu un statut.
   static Future<List<Map<String, dynamic>>> getViewers(
     String statusId,
   ) async {
@@ -318,10 +438,15 @@ class StatusService {
         .order('viewed_at', ascending: false);
 
     final rows = (response as List<dynamic>)
-        .map((item) => Map<String, dynamic>.from(item as Map))
+        .map(
+          (item) => Map<String, dynamic>.from(item as Map),
+        )
         .toList();
 
-    final viewerIds = rows.map((row) => row['viewer_id'] as String).toList();
+    final viewerIds = rows
+        .map((row) => row['viewer_id'])
+        .whereType<String>()
+        .toList();
 
     if (viewerIds.isEmpty) {
       return rows;
@@ -329,33 +454,49 @@ class StatusService {
 
     final profiles = await _client
         .from('public_profiles')
-        .select('id, username, full_name, avatar_url')
+        .select(
+          'id, username, full_name, avatar_url',
+        )
         .inFilter('id', viewerIds);
 
-    final byId = <String, Map<String, dynamic>>{
-      for (final profile in (profiles as List<dynamic>))
-        (profile as Map)['id'] as String: Map<String, dynamic>.from(
-          profile,
-        ),
+    final byId =
+        <String, Map<String, dynamic>>{
+      for (final profile
+          in (profiles as List<dynamic>))
+        (profile as Map)['id'] as String:
+            Map<String, dynamic>.from(profile),
     };
 
     for (final row in rows) {
-      row['profile'] = byId[row['viewer_id']];
+      final viewerId = row['viewer_id'];
+
+      if (viewerId is String) {
+        row['profile'] = byId[viewerId];
+      }
     }
 
     return rows;
   }
+
+  /// Retourne les commentaires d'un statut.
   static Future<List<Map<String, dynamic>>> getComments(
     String statusId,
   ) async {
     final response = await _client
         .from('status_comments')
-        .select('id, author_id, content, created_at')
+        .select(
+          'id, author_id, content, created_at',
+        )
         .eq('status_id', statusId)
-        .order('created_at', ascending: true);
+        .order(
+          'created_at',
+          ascending: true,
+        );
 
     final comments = (response as List<dynamic>)
-        .map((item) => Map<String, dynamic>.from(item as Map))
+        .map(
+          (item) => Map<String, dynamic>.from(item as Map),
+        )
         .toList();
 
     if (comments.isEmpty) {
@@ -363,29 +504,42 @@ class StatusService {
     }
 
     final authorIds = comments
-        .map((comment) => comment['author_id'] as String)
+        .map((comment) => comment['author_id'])
+        .whereType<String>()
         .toSet()
         .toList();
 
+    if (authorIds.isEmpty) {
+      return comments;
+    }
+
     final profiles = await _client
         .from('public_profiles')
-        .select('id, username, full_name, avatar_url')
+        .select(
+          'id, username, full_name, avatar_url',
+        )
         .inFilter('id', authorIds);
 
-    final byId = <String, Map<String, dynamic>>{
-      for (final profile in (profiles as List<dynamic>))
-        (profile as Map)['id'] as String: Map<String, dynamic>.from(
-          profile,
-        ),
+    final byId =
+        <String, Map<String, dynamic>>{
+      for (final profile
+          in (profiles as List<dynamic>))
+        (profile as Map)['id'] as String:
+            Map<String, dynamic>.from(profile),
     };
 
     for (final comment in comments) {
-      comment['author'] = byId[comment['author_id']];
+      final authorId = comment['author_id'];
+
+      if (authorId is String) {
+        comment['author'] = byId[authorId];
+      }
     }
 
     return comments;
   }
 
+  /// Ajoute un commentaire.
   static Future<void> addComment({
     required String statusId,
     required String content,
@@ -393,7 +547,9 @@ class StatusService {
     final user = _client.auth.currentUser;
 
     if (user == null) {
-      throw const AuthException('Utilisateur non authentifié.');
+      throw const AuthException(
+        'Utilisateur non authentifié.',
+      );
     }
 
     final trimmed = content.trim();
@@ -409,7 +565,13 @@ class StatusService {
     });
   }
 
-  static Future<void> deleteComment(String commentId) async {
-    await _client.from('status_comments').delete().eq('id', commentId);
+  /// Supprime un commentaire.
+  static Future<void> deleteComment(
+    String commentId,
+  ) async {
+    await _client
+        .from('status_comments')
+        .delete()
+        .eq('id', commentId);
   }
 }
