@@ -148,9 +148,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 8),
             const Text('Choisis ce que les autres peuvent voir de ton profil.'),
             const SizedBox(height: 16),
-            RadioListTile<String>(value: 'public', groupValue: _privacy, title: const Text('Public'), subtitle: const Text('Profil visible dans la découverte.'), onChanged: _loadingPrefs ? null : (v) { if (v != null) { Navigator.pop(context); _setPrivacy(v); } }),
-            RadioListTile<String>(value: 'limited', groupValue: _privacy, title: const Text('Limité'), subtitle: const Text('Identité de base visible, détails personnels réduits.'), onChanged: _loadingPrefs ? null : (v) { if (v != null) { Navigator.pop(context); _setPrivacy(v); } }),
-            RadioListTile<String>(value: 'private', groupValue: _privacy, title: const Text('Privé'), subtitle: const Text('Profil retiré de la découverte pour les autres.'), onChanged: _loadingPrefs ? null : (v) { if (v != null) { Navigator.pop(context); _setPrivacy(v); } }),
+            DropdownButtonFormField<String>(
+              initialValue: _privacy,
+              decoration: const InputDecoration(labelText: 'Visibilité du profil'),
+              items: const [
+                DropdownMenuItem(value: 'public', child: Text('Public — profil visible dans la découverte')),
+                DropdownMenuItem(value: 'limited', child: Text('Limité — identité de base visible')),
+                DropdownMenuItem(value: 'private', child: Text('Privé — profil retiré de la découverte')),
+              ],
+              onChanged: _loadingPrefs
+                  ? null
+                  : (value) {
+                      if (value == null) return;
+                      Navigator.pop(context);
+                      _setPrivacy(value);
+                    },
+            ),
           ]),
         ),
       ),
