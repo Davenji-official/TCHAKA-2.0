@@ -282,6 +282,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
         title: const Text('Explorer'),
         actions: [
           IconButton(
+            tooltip: 'Recherche globale',
+            onPressed: () => context.push('/search'),
+            icon: const Icon(Icons.search_rounded),
+          ),
+          IconButton(
             tooltip: 'Shorts',
             onPressed: () {
               Navigator.of(context).push(
