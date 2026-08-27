@@ -19,7 +19,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _loadingPrefs = true;
   bool _admin = false;
   String _privacy = 'public';
-  Map<String, bool> _notifications = {
+  final Map<String, bool> _notifications = {
     'likes': true,
     'comments': true,
     'follows': true,
@@ -148,9 +148,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 8),
             const Text('Choisis ce que les autres peuvent voir de ton profil.'),
             const SizedBox(height: 16),
-            RadioListTile(value: 'public', groupValue: _privacy, title: const Text('Public'), subtitle: const Text('Profil visible dans la découverte.'), onChanged: _loadingPrefs ? null : (v) { if (v != null) { Navigator.pop(context); _setPrivacy(v); } }),
-            RadioListTile(value: 'limited', groupValue: _privacy, title: const Text('Limité'), subtitle: const Text('Identité de base visible, détails personnels réduits.'), onChanged: _loadingPrefs ? null : (v) { if (v != null) { Navigator.pop(context); _setPrivacy(v); } }),
-            RadioListTile(value: 'private', groupValue: _privacy, title: const Text('Privé'), subtitle: const Text('Profil retiré de la découverte pour les autres.'), onChanged: _loadingPrefs ? null : (v) { if (v != null) { Navigator.pop(context); _setPrivacy(v); } }),
+            RadioListTile<String>(value: 'public', groupValue: _privacy, title: const Text('Public'), subtitle: const Text('Profil visible dans la découverte.'), onChanged: _loadingPrefs ? null : (v) { if (v != null) { Navigator.pop(context); _setPrivacy(v); } }),
+            RadioListTile<String>(value: 'limited', groupValue: _privacy, title: const Text('Limité'), subtitle: const Text('Identité de base visible, détails personnels réduits.'), onChanged: _loadingPrefs ? null : (v) { if (v != null) { Navigator.pop(context); _setPrivacy(v); } }),
+            RadioListTile<String>(value: 'private', groupValue: _privacy, title: const Text('Privé'), subtitle: const Text('Profil retiré de la découverte pour les autres.'), onChanged: _loadingPrefs ? null : (v) { if (v != null) { Navigator.pop(context); _setPrivacy(v); } }),
           ]),
         ),
       ),
