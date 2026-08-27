@@ -6,6 +6,8 @@ import '../../projects/data/project_service.dart';
 import '../../projects/presentation/project_detail_screen.dart';
 import '../data/follow_service.dart';
 import '../data/skill_service.dart';
+import '../../safety/data/safety_service.dart';
+import '../../safety/presentation/report_dialog.dart';
 import 'follow_list_screen.dart';
 import 'settings_screen.dart';
 import 'skills_screen.dart';
@@ -39,6 +41,8 @@ class _PublicProfileScreenState
 
   bool _following = false;
   bool _followLoading = false;
+  bool _blocked = false;
+  bool _blockLoading = false;
 
   Map<String, dynamic>? _stats;
 
@@ -103,13 +107,11 @@ class _PublicProfileScreenState
       }
 
       var following = false;
+      var blocked = false;
 
       if (!_isOwnProfile) {
-        following =
-            await ProjectEngagementService
-                .isFollowingCreator(
-          profileId,
-        );
+        following = await ProjectEngagementService.isFollowingCreator(profileId);
+        blocked = await SafetyService.isBlocked(profileId);
       }
 
       if (!mounted) return;
@@ -117,6 +119,7 @@ class _PublicProfileScreenState
       setState(() {
         _profile = response;
         _following = following;
+        _blocked = blocked;
         _loading = false;
       });
 
@@ -269,6 +272,54 @@ class _PublicProfileScreenState
     }
   }
 
+  Future<void> _reportProfile() async {
+    final id = _profileId;
+    if (id == null || _isOwnProfile) return;
+    await ReportDialog.show(context, profileId: id);
+  }
+
+  Future<void> _toggleBlockProfile() async {
+    final id = _profileId;
+    if (id == null || _isOwnProfile || _blockLoading) return;
+
+    final shouldBlock = !_blocked;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(shouldBlock ? 'Bloquer cet utilisateur ?' : 'Débloquer cet utilisateur ?'),
+        content: Text(shouldBlock
+            ? 'Ses contenus ne seront plus proposés et vous ne pourrez plus échanger avec lui tant que le blocage est actif.'
+            : 'Cet utilisateur pourra de nouveau apparaître dans vos découvertes et vos échanges pourront reprendre.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(shouldBlock ? 'Bloquer' : 'Débloquer')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    setState(() => _blockLoading = true);
+    try {
+      if (shouldBlock) {
+        await SafetyService.blockUser(id);
+      } else {
+        await SafetyService.unblockUser(id);
+      }
+      if (!mounted) return;
+      setState(() => _blocked = shouldBlock);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(shouldBlock ? 'Utilisateur bloqué.' : 'Utilisateur débloqué.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Action impossible : $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _blockLoading = false);
+    }
+  }
+
   Future<void> _openSkills() async {
     await Navigator.of(context).push(
       MaterialPageRoute(
@@ -345,6 +396,31 @@ class _PublicProfileScreenState
                 );
               },
               icon: const Icon(Icons.settings_outlined),
+            )
+          else
+            PopupMenuButton<String>(
+              onSelected: (value) {
+                if (value == 'report') _reportProfile();
+                if (value == 'block') _toggleBlockProfile();
+              },
+              itemBuilder: (_) => [
+                const PopupMenuItem(
+                  value: 'report',
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.flag_outlined),
+                    title: Text('Signaler'),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'block',
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.block_outlined),
+                    title: Text(_blocked ? 'Débloquer' : 'Bloquer'),
+                  ),
+                ),
+              ],
             ),
         ],
       ),
@@ -708,6 +784,20 @@ class _PublicProfileScreenState
               ),
             ],
           ),
+        if (_blocked) ...[
+          const SizedBox(height: 16),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.block_outlined),
+              title: const Text('Utilisateur bloqué'),
+              subtitle: const Text('Les interactions avec ce profil sont désactivées.'),
+              trailing: TextButton(
+                onPressed: _blockLoading ? null : _toggleBlockProfile,
+                child: const Text('Débloquer'),
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 36),
         Row(
           children: [
