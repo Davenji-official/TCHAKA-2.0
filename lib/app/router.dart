@@ -15,6 +15,8 @@ import '../features/projects/presentation/create_project_screen.dart';
 import '../features/projects/presentation/project_applications_screen.dart';
 import '../features/projects/presentation/project_detail_screen.dart';
 import '../features/projects/presentation/project_discovery_screen.dart';
+import '../features/search/presentation/global_search_screen.dart';
+import '../features/status/presentation/short_detail_screen.dart';
 
 final GoRouter tchakaRouter = GoRouter(
   initialLocation: '/',
@@ -56,6 +58,10 @@ final GoRouter tchakaRouter = GoRouter(
     GoRoute(
       path: '/explore',
       builder: (context, state) => const ExploreScreen(),
+    ),
+    GoRoute(
+      path: '/search',
+      builder: (context, state) => const GlobalSearchScreen(),
     ),
     GoRoute(
       path: '/profile',
@@ -117,6 +123,16 @@ final GoRouter tchakaRouter = GoRouter(
           return const ProjectDiscoveryScreen();
         }
         return ProjectDetailScreen(projectId: projectId);
+      },
+    ),
+    GoRoute(
+      path: '/shorts/:shortId',
+      builder: (context, state) {
+        final shortId = state.pathParameters['shortId'];
+        if (shortId == null || shortId.isEmpty) {
+          return const ExploreScreen();
+        }
+        return ShortDetailScreen(shortId: shortId);
       },
     ),
   ],
