@@ -110,7 +110,7 @@ class _ReportDialogState extends State<ReportDialog> {
               const Text('Choisis la raison la plus proche de ce que tu as constaté.'),
               const SizedBox(height: 18),
               DropdownButtonFormField<String>(
-                value: _reason,
+                initialValue: _reason,
                 decoration: const InputDecoration(labelText: 'Motif'),
                 items: _reasons.entries.map((entry) => DropdownMenuItem(value: entry.key, child: Text(entry.value))).toList(),
                 onChanged: _loading ? null : (value) => setState(() => _reason = value ?? _reason),
