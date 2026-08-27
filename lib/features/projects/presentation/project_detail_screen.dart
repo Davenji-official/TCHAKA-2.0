@@ -542,11 +542,11 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
               if (confirmed == true) {
                 try {
                   await SafetyService.blockUser(creatorId);
-                  if (context.mounted) {
+                  if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Créateur bloqué.')));
                   }
                 } catch (e) {
-                  if (context.mounted) {
+                  if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Blocage impossible : $e')));
                   }
                 }
