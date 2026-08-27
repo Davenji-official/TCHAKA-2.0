@@ -39,6 +39,21 @@ class AuthService {
     );
   }
 
+  static Future<void> sendPasswordReset(String email) async {
+    final normalized = email.trim();
+    if (normalized.isEmpty) {
+      throw const AuthException('Adresse e-mail requise.');
+    }
+    await _client.auth.resetPasswordForEmail(normalized);
+  }
+
+  static Future<void> updatePassword(String password) async {
+    if (password.length < 8) {
+      throw const AuthException('Le mot de passe doit contenir au moins 8 caractères.');
+    }
+    await _client.auth.updateUser(UserAttributes(password: password));
+  }
+
   static Future<void> signOut() {
     return _client.auth.signOut();
   }
