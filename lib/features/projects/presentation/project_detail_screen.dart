@@ -9,6 +9,8 @@ import '../data/project_engagement_service.dart';
 import '../data/project_funding_service.dart';
 import '../data/project_media_service.dart';
 import '../data/project_service.dart';
+import '../../safety/presentation/report_dialog.dart';
+import '../../safety/data/safety_service.dart';
 
 class ProjectDetailScreen extends StatefulWidget {
   const ProjectDetailScreen({
@@ -397,6 +399,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
             _buildAppBar(
               title,
               coverImageUrl,
+              project['creator_id']?.toString(),
             ),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(
@@ -505,6 +508,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
     Widget _buildAppBar(
     String title,
     String? imageUrl,
+    String? creatorId,
   ) {
     return SliverAppBar(
       expandedHeight: 270,
@@ -519,15 +523,55 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
         icon: const Icon(Icons.arrow_back),
       ),
       actions: [
-        IconButton(
-          onPressed: () {
-            _showMessage(
-              'Le partage sera ajouté prochainement.',
-            );
+        PopupMenuButton<String>(
+          onSelected: (value) async {
+            if (value == 'report') {
+              await ReportDialog.show(context, projectId: widget.projectId);
+            } else if (value == 'block' && creatorId != null && creatorId.isNotEmpty) {
+              final confirmed = await showDialog<bool>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text('Bloquer le créateur ?'),
+                  content: const Text('Ses contenus ne seront plus proposés et les nouveaux échanges avec lui seront bloqués.'),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
+                    FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Bloquer')),
+                  ],
+                ),
+              );
+              if (confirmed == true) {
+                try {
+                  await SafetyService.blockUser(creatorId);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Créateur bloqué.')));
+                  }
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Blocage impossible : $e')));
+                  }
+                }
+              }
+            }
           },
-          icon: const Icon(
-            Icons.share_outlined,
-          ),
+          itemBuilder: (_) => [
+            const PopupMenuItem(
+              value: 'report',
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.flag_outlined),
+                title: Text('Signaler le projet'),
+              ),
+            ),
+            if (creatorId != null && creatorId.isNotEmpty && creatorId != Supabase.instance.client.auth.currentUser?.id)
+              const PopupMenuItem(
+                value: 'block',
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.block_outlined),
+                  title: Text('Bloquer le créateur'),
+                ),
+              ),
+          ],
         ),
       ],
       flexibleSpace: FlexibleSpaceBar(
