@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/messaging_service.dart';
+import '../../safety/data/safety_service.dart';
+import '../../safety/presentation/report_dialog.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key, required this.conversationId, this.title});
@@ -147,6 +149,40 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  Future<void> _reportMessage(Map<String, dynamic> message) async {
+    final id = message['id']?.toString();
+    if (id == null || id.isEmpty) return;
+    await ReportDialog.show(context, messageId: id);
+  }
+
+  Future<void> _blockMessageSender(Map<String, dynamic> message) async {
+    final senderId = message['sender_id']?.toString();
+    final currentId = Supabase.instance.client.auth.currentUser?.id;
+    if (senderId == null || senderId.isEmpty || senderId == currentId) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Bloquer cet utilisateur ?'),
+        content: const Text('Vous ne pourrez plus échanger avec cet utilisateur tant que le blocage est actif.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Bloquer')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      await SafetyService.blockUser(senderId);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Utilisateur bloqué.')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Blocage impossible : $e')));
+    }
+  }
+
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scrollController.hasClients) return;
@@ -202,15 +238,26 @@ class _ChatScreenState extends State<ChatScreen> {
         return Align(
           alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
           child: GestureDetector(
-            onLongPress: mine && !deleted
+            onLongPress: !deleted
                 ? () async {
+                    final senderIsMine = mine;
                     await showModalBottomSheet<void>(
                       context: context,
                       showDragHandle: true,
-                      builder: (context) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Modifier'), onTap: () { Navigator.pop(context); _editMessage(message); }),
-                        ListTile(leading: const Icon(Icons.delete_outline_rounded), title: const Text('Supprimer'), onTap: () { Navigator.pop(context); _deleteMessage(message); }),
-                      ])),
+                      builder: (context) => SafeArea(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (senderIsMine) ...[
+                              ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Modifier'), onTap: () { Navigator.pop(context); _editMessage(message); }),
+                              ListTile(leading: const Icon(Icons.delete_outline_rounded), title: const Text('Supprimer'), onTap: () { Navigator.pop(context); _deleteMessage(message); }),
+                            ] else ...[
+                              ListTile(leading: const Icon(Icons.flag_outlined), title: const Text('Signaler'), onTap: () { Navigator.pop(context); _reportMessage(message); }),
+                              ListTile(leading: const Icon(Icons.block_outlined), title: const Text('Bloquer l’utilisateur'), onTap: () { Navigator.pop(context); _blockMessageSender(message); }),
+                            ],
+                          ],
+                        ),
+                      ),
                     );
                   }
                 : null,
