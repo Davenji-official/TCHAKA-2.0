@@ -10,6 +10,7 @@ import '../features/messaging/presentation/chat_screen.dart';
 import '../features/messaging/presentation/messages_screen.dart';
 import '../features/notifications/presentation/notifications_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
+import '../features/safety/presentation/admin_moderation_screen.dart';
 import '../features/projects/presentation/create_project_screen.dart';
 import '../features/projects/presentation/project_applications_screen.dart';
 import '../features/projects/presentation/project_detail_screen.dart';
@@ -29,6 +30,10 @@ final GoRouter tchakaRouter = GoRouter(
     GoRoute(
       path: '/register',
       builder: (context, state) => const RegisterScreen(),
+    ),
+    GoRoute(
+      path: '/admin/moderation',
+      builder: (context, state) => const AdminModerationScreen(),
     ),
     GoRoute(
       path: '/notifications',
