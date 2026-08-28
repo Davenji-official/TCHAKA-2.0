@@ -20,6 +20,9 @@ class ProjectService {
     double? fundingGoal,
     String fundingCurrency = 'USD',
     int teamSize = 1,
+    String mapVisibility = 'hidden',
+    double? mapLatitude,
+    double? mapLongitude,
   }) async {
     final user = _client.auth.currentUser;
 
@@ -62,6 +65,7 @@ class ProjectService {
       'visibility': visibility,
       'funding_currency': fundingCurrency,
       'team_size': teamSize,
+      'map_visibility': mapVisibility,
     };
 
     _addOptionalValue(
@@ -108,6 +112,11 @@ class ProjectService {
 
     if (fundingGoal != null) {
       data['funding_goal'] = fundingGoal;
+    }
+
+    if (mapLatitude != null && mapLongitude != null) {
+      data['map_latitude'] = mapLatitude;
+      data['map_longitude'] = mapLongitude;
     }
 
     final response = await _client
@@ -203,6 +212,9 @@ class ProjectService {
     double? fundingGoal,
     String? fundingCurrency,
     int? teamSize,
+    String? mapVisibility,
+    double? mapLatitude,
+    double? mapLongitude,
   }) async {
     final data = <String, dynamic>{};
 
@@ -280,8 +292,17 @@ class ProjectService {
       data['funding_goal'] = fundingGoal;
     }
 
+    if (mapLatitude != null && mapLongitude != null) {
+      data['map_latitude'] = mapLatitude;
+      data['map_longitude'] = mapLongitude;
+    }
+
     if (fundingCurrency != null) {
       data['funding_currency'] = fundingCurrency;
+    }
+
+    if (mapVisibility != null) {
+      data['map_visibility'] = mapVisibility;
     }
 
     if (teamSize != null) {
