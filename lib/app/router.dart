@@ -8,6 +8,7 @@ import '../features/explore/presentation/explore_screen.dart';
 import '../features/funding/presentation/funding_screen.dart';
 import '../features/messaging/presentation/chat_screen.dart';
 import '../features/messaging/presentation/messages_screen.dart';
+import '../features/maps/presentation/tchaka_maps_screen.dart';
 import '../features/notifications/presentation/notifications_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
 import '../features/safety/presentation/admin_moderation_screen.dart';
@@ -54,6 +55,10 @@ final GoRouter tchakaRouter = GoRouter(
         }
         return ChatScreen(conversationId: conversationId);
       },
+    ),
+    GoRoute(
+      path: '/maps',
+      builder: (context, state) => const TchakaMapsScreen(),
     ),
     GoRoute(
       path: '/explore',
