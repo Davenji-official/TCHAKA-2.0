@@ -287,6 +287,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
             icon: const Icon(Icons.search_rounded),
           ),
           IconButton(
+            tooltip: 'TCHAKA AI',
+            onPressed: () => context.push('/ai/project'),
+            icon: const Icon(Icons.auto_awesome_rounded),
+          ),
+          IconButton(
             tooltip: 'Shorts',
             onPressed: () {
               Navigator.of(context).push(
