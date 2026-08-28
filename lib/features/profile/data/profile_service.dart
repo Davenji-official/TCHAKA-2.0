@@ -16,7 +16,7 @@ class ProfileService {
         .from('profiles')
         .select(
           'id, username, full_name, avatar_url, bio, country, city, '
-          'is_verified, is_premium, created_at, updated_at',
+          'is_verified, is_premium, created_at, updated_at, map_visibility, map_latitude, map_longitude',
         )
         .eq('id', user.id)
         .maybeSingle();
@@ -29,7 +29,7 @@ class ProfileService {
         .from('public_profiles')
         .select(
           'id, username, full_name, avatar_url, bio, country, city, '
-          'is_verified, is_premium, created_at',
+          'is_verified, is_premium, created_at, map_visibility',
         )
         .eq('id', userId)
         .maybeSingle();
@@ -42,6 +42,9 @@ class ProfileService {
     String? bio,
     String? country,
     String? city,
+    String? mapVisibility,
+    double? mapLatitude,
+    double? mapLongitude,
   }) async {
     final user = _client.auth.currentUser;
 
@@ -75,6 +78,18 @@ class ProfileService {
 
     if (city != null) {
       updates['city'] = city.trim();
+    }
+
+    if (mapVisibility != null) {
+      updates['map_visibility'] = mapVisibility;
+    }
+
+    if (mapLatitude != null) {
+      updates['map_latitude'] = mapLatitude;
+    }
+
+    if (mapLongitude != null) {
+      updates['map_longitude'] = mapLongitude;
     }
 
     await _client.from('profiles').update(updates).eq('id', user.id);
