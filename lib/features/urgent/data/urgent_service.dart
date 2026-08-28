@@ -236,6 +236,37 @@ class UrgentService {
     return UrgentNeed.fromMap(response);
   }
 
+  static Future<List<Map<String, dynamic>>> getResponses(String urgencyId) async {
+    final response = await _client
+        .from('urgent_responses')
+        .select('id, urgency_id, responder_id, status, message, created_at, updated_at')
+        .eq('urgency_id', urgencyId)
+        .order('created_at', ascending: false);
+    return List<Map<String, dynamic>>.from(response);
+  }
+
+  static Future<Map<String, dynamic>> respondToUrgency({
+    required String urgencyId,
+    String? message,
+  }) async {
+    final result = await _client.rpc('respond_to_urgent_need', params: {
+      'p_urgency_id': urgencyId,
+      'p_message': message?.trim().isEmpty == true ? null : message?.trim(),
+    });
+    return Map<String, dynamic>.from(result as Map);
+  }
+
+  static Future<Map<String, dynamic>> setResponseStatus({
+    required String responseId,
+    required String status,
+  }) async {
+    final result = await _client.rpc('set_urgent_response_status', params: {
+      'p_response_id': responseId,
+      'p_status': status,
+    });
+    return Map<String, dynamic>.from(result as Map);
+  }
+
   static Future<void> expireOldUrgencies() async {
     await _client.rpc('expire_old_urgent_needs');
   }
