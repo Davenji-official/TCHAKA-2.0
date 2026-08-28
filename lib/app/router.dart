@@ -13,6 +13,7 @@ import '../features/maps/presentation/tchaka_maps_screen.dart';
 import '../features/notifications/presentation/notifications_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
 import '../features/safety/presentation/admin_moderation_screen.dart';
+import '../features/safety/presentation/my_reports_screen.dart';
 import '../features/projects/presentation/create_project_screen.dart';
 import '../features/projects/presentation/project_applications_screen.dart';
 import '../features/projects/presentation/project_detail_screen.dart';
@@ -34,6 +35,10 @@ final GoRouter tchakaRouter = GoRouter(
     GoRoute(
       path: '/register',
       builder: (context, state) => const RegisterScreen(),
+    ),
+    GoRoute(
+      path: '/safety/reports',
+      builder: (context, state) => const MyReportsScreen(),
     ),
     GoRoute(
       path: '/admin/moderation',
