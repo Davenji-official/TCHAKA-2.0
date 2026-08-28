@@ -9,6 +9,7 @@ import '../data/skill_service.dart';
 import '../../safety/data/safety_service.dart';
 import '../../safety/presentation/report_dialog.dart';
 import 'follow_list_screen.dart';
+import '../../reputation/data/reputation_service.dart';
 import 'settings_screen.dart';
 import 'skills_screen.dart';
 
@@ -45,6 +46,7 @@ class _PublicProfileScreenState
   bool _blockLoading = false;
 
   Map<String, dynamic>? _stats;
+  Map<String, dynamic>? _reputation;
 
   String? _error;
 
@@ -127,6 +129,7 @@ class _PublicProfileScreenState
         _loadSkills(profileId),
         _loadProjects(profileId),
         _loadStats(profileId),
+        _loadReputation(profileId),
       ]);
     } catch (_) {
       if (!mounted) return;
@@ -152,6 +155,16 @@ class _PublicProfileScreenState
       });
     } catch (_) {
       // Non-critical: the profile still renders without counts.
+    }
+  }
+
+  Future<void> _loadReputation(String profileId) async {
+    try {
+      final reputation = await ReputationService.getProfileReputation(profileId);
+      if (!mounted) return;
+      setState(() => _reputation = reputation);
+    } catch (_) {
+      // Non-critical: profile remains usable without reputation data.
     }
   }
 
@@ -737,6 +750,37 @@ class _PublicProfileScreenState
                 },
               ),
             ],
+          ),
+        ],
+        if (_reputation != null) ...[
+          const SizedBox(height: 20),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  const Icon(Icons.star_rounded, size: 30),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Réputation',
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${((_reputation!['average_rating'] as num?)?.toDouble() ?? 0).toStringAsFixed(2)} / 5 · ${(_reputation!['total_reviews'] as num?)?.toInt() ?? 0} évaluation${((_reputation!['total_reviews'] as num?)?.toInt() ?? 0) > 1 ? 's' : ''}',
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
         const SizedBox(height: 28),
