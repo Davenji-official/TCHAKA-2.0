@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 
+import '../features/ai/presentation/ai_project_copilot_screen.dart';
 import '../features/auth/presentation/auth_gate.dart';
 import '../features/auth/presentation/login_screen.dart';
 import '../features/auth/presentation/register_screen.dart';
@@ -55,6 +56,10 @@ final GoRouter tchakaRouter = GoRouter(
         }
         return ChatScreen(conversationId: conversationId);
       },
+    ),
+    GoRoute(
+      path: '/ai/project',
+      builder: (context, state) => const AiProjectCopilotScreen(),
     ),
     GoRoute(
       path: '/maps',
