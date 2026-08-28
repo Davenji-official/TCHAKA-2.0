@@ -11,6 +11,7 @@ import '../features/messaging/presentation/chat_screen.dart';
 import '../features/messaging/presentation/messages_screen.dart';
 import '../features/maps/presentation/tchaka_maps_screen.dart';
 import '../features/notifications/presentation/notifications_screen.dart';
+import '../features/reputation/presentation/project_reviews_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
 import '../features/safety/presentation/admin_moderation_screen.dart';
 import '../features/safety/presentation/my_reports_screen.dart';
@@ -118,6 +119,20 @@ final GoRouter tchakaRouter = GoRouter(
           return const ProjectDiscoveryScreen();
         }
         return ProjectApplicationsScreen(projectId: projectId);
+      },
+    ),
+    GoRoute(
+      path: '/projects/:projectId/reviews',
+      builder: (context, state) {
+        final projectId = state.pathParameters['projectId'];
+        final title = state.uri.queryParameters['title'] ?? 'Projet';
+        if (projectId == null || projectId.isEmpty) {
+          return const ProjectDiscoveryScreen();
+        }
+        return ProjectReviewsScreen(
+          projectId: projectId,
+          projectTitle: title,
+        );
       },
     ),
     GoRoute(
