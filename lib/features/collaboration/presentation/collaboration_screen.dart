@@ -8,6 +8,7 @@ import '../../workspace/presentation/project_channels_screen.dart';
 import '../../workspace/presentation/project_files_screen.dart';
 import '../../workspace/presentation/project_tasks_screen.dart';
 import '../data/collaboration_service.dart';
+import '../../reputation/presentation/project_reviews_screen.dart';
 
 class CollaborationScreen extends StatefulWidget {
   const CollaborationScreen({
@@ -428,6 +429,32 @@ class _CollaborationScreenState extends State<CollaborationScreen> {
           ),
         ),
         const SizedBox(height: 18),
+        if (_project?['status']?.toString() == 'completed')
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.star_rounded),
+              title: const Text(
+                'Évaluer la collaboration',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+              subtitle: const Text(
+                'Laisse une évaluation aux membres avec qui tu as travaillé.',
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => ProjectReviewsScreen(
+                      projectId: widget.projectId,
+                      projectTitle: _project?['title']?.toString() ?? 'Projet',
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        if (_project?['status']?.toString() == 'completed')
+          const SizedBox(height: 14),
         if (_members.isEmpty)
           Card(
             child: Padding(
