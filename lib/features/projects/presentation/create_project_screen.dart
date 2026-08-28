@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../data/project_service.dart';
 
@@ -23,6 +24,8 @@ class _CreateProjectScreenState
   final _cityController = TextEditingController();
   final _coverImageController = TextEditingController();
   final _fundingGoalController = TextEditingController();
+  final _latitudeController = TextEditingController();
+  final _longitudeController = TextEditingController();
 
   static const List<String> _categories = [
     'Technologie',
@@ -49,6 +52,8 @@ class _CreateProjectScreenState
   String _currency = 'USD';
 
   int _teamSize = 1;
+  String _mapVisibility = 'hidden';
+  bool _locating = false;
 
   bool _saving = false;
   String? _error;
@@ -96,8 +101,39 @@ class _CreateProjectScreenState
     _cityController.dispose();
     _coverImageController.dispose();
     _fundingGoalController.dispose();
+    _latitudeController.dispose();
+    _longitudeController.dispose();
 
     super.dispose();
+  }
+
+  Future<void> _useCurrentLocation() async {
+    setState(() => _locating = true);
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        throw const FormatException('Active les services de localisation.');
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+        throw const FormatException('Autorisation de localisation refusée.');
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 12)),
+      );
+      if (!mounted) return;
+      setState(() {
+        _latitudeController.text = position.latitude.toStringAsFixed(6);
+        _longitudeController.text = position.longitude.toStringAsFixed(6);
+      });
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error is FormatException ? error.message : 'Impossible de récupérer la position.')));
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
   }
 
   Future<void> _createProject() async {
@@ -144,6 +180,9 @@ class _CreateProjectScreenState
         fundingGoal: fundingGoal,
         fundingCurrency: _currency,
         teamSize: _teamSize,
+        mapVisibility: _mapVisibility,
+        mapLatitude: double.tryParse(_latitudeController.text.trim()),
+        mapLongitude: double.tryParse(_longitudeController.text.trim()),
       );
 
       if (!mounted) return;
@@ -1005,7 +1044,32 @@ class _CreateProjectScreenState
                       ),
                     ],
                   ),
-                                    const SizedBox(height: 30),
+
+                  const SizedBox(height: 18),
+                  DropdownButtonFormField<String>(
+                    initialValue: _mapVisibility,
+                    decoration: const InputDecoration(labelText: 'Visibilité sur TCHAKA Maps', border: OutlineInputBorder()),
+                    items: const [
+                      DropdownMenuItem(value: 'hidden', child: Text('Ne pas afficher')),
+                      DropdownMenuItem(value: 'approximate', child: Text('Position approximative')),
+                      DropdownMenuItem(value: 'public', child: Text('Position publique')),
+                    ],
+                    onChanged: (value) { if (value != null) setState(() => _mapVisibility = value); },
+                  ),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    Expanded(child: _buildTextField(controller: _latitudeController, label: 'Latitude', hint: '18.5944', icon: Icons.north_rounded)),
+                    const SizedBox(width: 12),
+                    Expanded(child: _buildTextField(controller: _longitudeController, label: 'Longitude', hint: '-72.3074', icon: Icons.east_rounded)),
+                  ]),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: _locating ? null : _useCurrentLocation,
+                    icon: _locating ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.my_location_rounded),
+                    label: const Text('Utiliser ma position actuelle'),
+                  ),
+
+                  const SizedBox(height: 30),
 
                   _sectionTitle(
                     'Équipe',
