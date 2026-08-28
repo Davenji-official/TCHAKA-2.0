@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -20,10 +21,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _bioController = TextEditingController();
   final _countryController = TextEditingController();
   final _cityController = TextEditingController();
+  final _latitudeController = TextEditingController();
+  final _longitudeController = TextEditingController();
 
   bool _loading = true;
   bool _saving = false;
   bool _uploadingAvatar = false;
+  String _mapVisibility = 'hidden';
+  bool _locating = false;
   String? _error;
   String? _success;
 
@@ -41,6 +46,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _bioController.dispose();
     _countryController.dispose();
     _cityController.dispose();
+    _latitudeController.dispose();
+    _longitudeController.dispose();
     super.dispose();
   }
 
@@ -57,6 +64,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         _bioController.text = profile['bio'] as String? ?? '';
         _countryController.text = profile['country'] as String? ?? '';
         _cityController.text = profile['city'] as String? ?? '';
+        _mapVisibility = profile['map_visibility'] as String? ?? 'hidden';
+        _latitudeController.text = (profile['map_latitude'] as num?)?.toString() ?? '';
+        _longitudeController.text = (profile['map_longitude'] as num?)?.toString() ?? '';
       }
 
       setState(() {
@@ -182,6 +192,41 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
   }
 
+  Future<void> _useCurrentLocation() async {
+    setState(() => _locating = true);
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        throw const FormatException('Active les services de localisation.');
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        throw const FormatException('Autorisation de localisation refusée.');
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+          timeLimit: Duration(seconds: 12),
+        ),
+      );
+      if (!mounted) return;
+      setState(() {
+        _latitudeController.text = position.latitude.toStringAsFixed(6);
+        _longitudeController.text = position.longitude.toStringAsFixed(6);
+      });
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error is FormatException ? error.message : 'Impossible de récupérer ta position.')),
+      );
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
   Future<void> _saveProfile() async {
     if (!_formKey.currentState!.validate()) {
       return;
@@ -201,6 +246,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         bio: _bioController.text,
         country: _countryController.text,
         city: _cityController.text,
+        mapVisibility: _mapVisibility,
+        mapLatitude: double.tryParse(_latitudeController.text.trim()),
+        mapLongitude: double.tryParse(_longitudeController.text.trim()),
       );
 
       if (!mounted) return;
@@ -354,6 +402,33 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 controller: _cityController,
                 textInputAction: TextInputAction.done,
                 decoration: _decoration('Ville'),
+              ),
+              const SizedBox(height: 20),
+              Text('TCHAKA Maps', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              Text('Choisis si tu veux apparaître sur la carte. Ta position exacte n’est jamais affichée si tu choisis « Approximative ».', style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: _mapVisibility,
+                decoration: _decoration('Visibilité sur Maps'),
+                items: const [
+                  DropdownMenuItem(value: 'hidden', child: Text('Ne pas apparaître')),
+                  DropdownMenuItem(value: 'approximate', child: Text('Position approximative')),
+                  DropdownMenuItem(value: 'public', child: Text('Position publique')),
+                ],
+                onChanged: (value) { if (value != null) setState(() => _mapVisibility = value); },
+              ),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(child: TextFormField(controller: _latitudeController, keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true), decoration: _decoration('Latitude'))),
+                const SizedBox(width: 12),
+                Expanded(child: TextFormField(controller: _longitudeController, keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true), decoration: _decoration('Longitude'))),
+              ]),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: _locating ? null : _useCurrentLocation,
+                icon: _locating ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.my_location_rounded),
+                label: const Text('Utiliser ma position actuelle'),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 16),
