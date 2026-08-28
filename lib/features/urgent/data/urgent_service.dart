@@ -1,4 +1,9 @@
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../core/network/network_resilience.dart';
 
 import '../domain/urgent_need.dart';
 
@@ -8,25 +13,64 @@ class UrgentService {
   static final SupabaseClient _client = Supabase.instance.client;
 
   static String? get _userId => _client.auth.currentUser?.id;
+  static const String _cacheKey = 'tchaka.urgent_needs.v2';
 
   static Future<List<UrgentNeed>> getActiveUrgencies({
     int limit = 20,
     int offset = 0,
   }) async {
-    final response = await _client
-        .from('urgent_needs')
-        .select()
-        .inFilter('status', [
-          UrgentStatus.active.name,
-          UrgentStatus.mobilizing.name,
-        ])
-        .order('created_at', ascending: false)
-        .range(offset, offset + limit - 1);
+    try {
+      final response = await NetworkResilience.retry(() => _client
+          .from('urgent_needs')
+          .select()
+          .inFilter('status', [
+            UrgentStatus.active.name,
+            UrgentStatus.mobilizing.name,
+          ])
+          .order('created_at', ascending: false)
+          .range(offset, offset + limit - 1));
 
-    return List<Map<String, dynamic>>.from(response)
-        .map(UrgentNeed.fromMap)
-        .where((need) => need.isActive)
-        .toList();
+      final needs = List<Map<String, dynamic>>.from(response)
+          .map(UrgentNeed.fromMap)
+          .where((need) => need.isActive)
+          .toList();
+      if (offset == 0) await _writeCache(needs);
+      return needs;
+    } catch (_) {
+      if (offset == 0) {
+        final cached = await _readCache();
+        if (cached.isNotEmpty) return cached.take(limit).toList();
+      }
+      rethrow;
+    }
+  }
+
+
+  static Future<void> _writeCache(List<UrgentNeed> needs) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _cacheKey,
+        jsonEncode(needs.take(100).map((need) => need.toMap()).toList()),
+      );
+    } catch (_) {}
+  }
+
+  static Future<List<UrgentNeed>> _readCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_cacheKey);
+      if (raw == null) return [];
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return [];
+      return decoded
+          .whereType<Map>()
+          .map((item) => UrgentNeed.fromMap(Map<String, dynamic>.from(item)))
+          .where((need) => need.isActive)
+          .toList();
+    } catch (_) {
+      return [];
+    }
   }
 
   static Future<UrgentNeed?> getUrgency(
