@@ -1,1 +1,3 @@
-
+# TCHAKA 2.0 — Supabase functions
+[functions.ai-project-copilot]
+verify_jwt = true
