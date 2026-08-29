@@ -5,73 +5,77 @@ publish_to: "none"
 version: 2.0.0+1
 
 environment:
-  sdk: ">=3.0.0 <4.0.0"
+sdk: ">=3.0.0 <4.0.0"
 
 dependencies:
-  flutter:
-    sdk: flutter
+flutter:
+sdk: flutter
 
-  cupertino_icons: ^1.0.8
+cupertino_icons: ^1.0.8
 
-  # Backend
-  supabase_flutter: ^2.9.0
+Backend
 
-  # State management
-  provider: ^6.1.5
+supabase_flutter: ^2.9.0
 
-  # Navigation
-  go_router: ^16.0.0
+State management
 
-  # UI
-  google_fonts: ^6.2.1
-  shimmer: ^3.0.0
-  flutter_staggered_animations: ^1.1.1
+provider: ^6.1.5
 
-  # Utilities
-  intl: ^0.20.2
-  uuid: ^4.5.1
-  image_picker: ^1.1.2
-  video_player: ^2.9.2
-  cached_network_image: ^3.4.1
-  connectivity_plus: ^6.1.4
-  file_picker: ^8.1.7
-  url_launcher: ^6.3.1
-  flutter_map: ^8.3.1
-  latlong2: ^0.10.1
-  geolocator: ^14.0.2
+Navigation
+
+go_router: ^16.0.0
+
+UI
+
+google_fonts: ^6.2.1
+shimmer: ^3.0.0
+flutter_staggered_animations: ^1.1.1
+
+Utilities
+
+intl: ^0.20.2
+uuid: ^4.5.1
+image_picker: ^1.1.2
+video_player: ^2.9.2
+cached_network_image: ^3.4.1
+connectivity_plus: ^6.1.4
+file_picker: ^8.1.7
+url_launcher: ^6.3.1
+flutter_map: ^8.3.1
+latlong2: ^0.10.1
+geolocator: ^14.0.2
+
+Local persistence
+
+Used directly by production code in lib/
+
+shared_preferences: ^2.5.3
 
 dev_dependencies:
-  flutter_test:
-    sdk: flutter
+flutter_test:
+sdk: flutter
 
-  flutter_lints: ^6.0.0
+flutter_lints: ^6.0.0
 
-  # Direct dev dependency so test/widget_test.dart can call
-  # SharedPreferences.setMockInitialValues(). It was already pulled in
-  # transitively by supabase_flutter, so this doesn't add a new
-  # resolution — it just makes the existing package importable in tests.
-  shared_preferences: ^2.3.0
+Generates Android/Web launcher icons.
 
-  # Generates the Android/Web launcher icons from assets/icon/icon.png.
-  # Actually run in CI (dart run flutter_launcher_icons) right after the
-  # platform folders are generated — nothing to do locally.
-  flutter_launcher_icons: ^0.14.3
+flutter_launcher_icons: ^0.14.3
 
 flutter_launcher_icons:
-  android: true
-  ios: false
-  image_path: "assets/icon/icon.png"
-  min_sdk_android: 21
-  web:
-    generate: true
-    image_path: "assets/icon/icon.png"
-    background_color: "#000000"
-    theme_color: "#000000"
+android: true
+ios: false
+image_path: "assets/icon/icon.png"
+min_sdk_android: 21
+web:
+generate: true
+image_path: "assets/icon/icon.png"
+background_color: "#000000"
+theme_color: "#000000"
 
 flutter:
-  uses-material-design: true
+uses-material-design: true
 
-  generate: true
+generate: true
 
-  assets:
-    - assets/branding/logo.png
+assets:
+- assets/branding/logo.png
