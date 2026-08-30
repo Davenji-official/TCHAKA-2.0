@@ -324,7 +324,10 @@ class StatusService {
             'project_id': projectId,
           'media_url': publicUrl,
           'media_type': mediaType,
-          if (isShort) 'is_short': true,
+          if (isShort) ...{
+            'is_short': true,
+            'expires_at': DateTime.utc(2099, 12, 31).toIso8601String(),
+          },
           if (caption?.trim().isNotEmpty == true)
             'caption': caption!.trim(),
         })
@@ -359,6 +362,10 @@ class StatusService {
             'caption': original['caption'],
           if (originalId is String)
             'repost_of_status_id': originalId,
+          if (original['is_short'] == true) ...{
+            'is_short': true,
+            'expires_at': DateTime.utc(2099, 12, 31).toIso8601String(),
+          },
         })
         .select('id')
         .single();
