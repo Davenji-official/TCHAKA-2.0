@@ -20,7 +20,7 @@ class ProjectMediaService {
     final safeFileName = _sanitizeFileName(fileName);
     final extension = _extensionFor(mimeType, safeFileName);
     final base = safeFileName.replaceFirst(RegExp(r'\.[^.]+$'), '');
-    final path = '${user.id}/$projectId/${DateTime.now().microsecondsSinceEpoch}_${base}.$extension';
+    final path = '${user.id}/$projectId/${DateTime.now().microsecondsSinceEpoch}_$base.$extension';
 
     await _client.storage.from(_bucket).uploadBinary(
       path,
