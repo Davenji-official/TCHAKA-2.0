@@ -1,10 +1,11 @@
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../theme/app_theme.dart';
+import '../../../core/media/video_controller_factory.dart';
 import '../../profile/data/skill_service.dart';
 import '../data/urgent_service.dart';
 import '../data/urgent_media_service.dart';
@@ -32,6 +33,7 @@ class _CreateUrgentScreenState extends State<CreateUrgentScreen> {
   bool _saving = false;
   XFile? _media;
   String? _mediaType;
+  Uint8List? _mediaBytes;
   VideoPlayerController? _videoController;
 
   @override
@@ -71,15 +73,16 @@ class _CreateUrgentScreenState extends State<CreateUrgentScreen> {
           ? await picker.pickVideo(source: source, maxDuration: const Duration(minutes: 5))
           : await picker.pickImage(source: source, maxWidth: 2200, imageQuality: 88);
       if (picked == null || !mounted) return;
+      final bytes = await picked.readAsBytes();
       _videoController?.dispose();
       _videoController = null;
       if (mediaType == 'video') {
-        final controller = VideoPlayerController.file(File(picked.path));
+        final controller = await createVideoController(picked);
         await controller.initialize();
         await controller.setLooping(true);
         _videoController = controller;
       }
-      setState(() { _media = picked; _mediaType = mediaType; });
+      setState(() { _media = picked; _mediaType = mediaType; _mediaBytes = bytes; });
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Impossible d’accéder à la caméra ou à la galerie.')));
     }
