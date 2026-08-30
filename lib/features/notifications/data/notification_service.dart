@@ -71,12 +71,14 @@ class NotificationService {
   }
 
   /// Watches the current user's notifications in real time.
+  /// Realtime stream of the signed-in user's notifications.
+  ///
+  /// Supabase Realtime is filtered by recipient_id and the final list is
+  /// enriched with actor profiles. The UI should merge this stream with its
+  /// paginated snapshot rather than treating the stream as the sole source.
   static Stream<List<Map<String, dynamic>>> watchNotifications() {
     final userId = _userId;
-
-    if (userId == null) {
-      return const Stream.empty();
-    }
+    if (userId == null) return const Stream.empty();
 
     return _client
         .from('notifications')
@@ -85,17 +87,11 @@ class NotificationService {
         .order('created_at', ascending: false)
         .map(
           (rows) => rows
-              .map(
-                (row) => Map<String, dynamic>.from(row),
-              )
+              .map((row) => Map<String, dynamic>.from(row))
               .toList(),
         );
   }
 
-  /// Adds basic actor/profile information to notifications.
-  ///
-  /// Actor enrichment is intentionally optional. If the profile query fails,
-  /// the notification itself remains fully usable.
   static Future<void> _attachActors(
     List<Map<String, dynamic>> notifications,
   ) async {
