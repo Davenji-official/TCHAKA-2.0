@@ -3,6 +3,7 @@ import 'package:video_player/video_player.dart';
 
 import '../data/status_service.dart';
 import 'status_viewer_screen.dart' show CommentsSheet;
+import 'create_status_screen.dart';
 
 /// A genuinely public, permanent, TikTok-style vertical feed — distinct
 /// from the 24h stories bar. Every short is just a status with
@@ -92,6 +93,18 @@ class _ShortsFeedScreenState extends State<ShortsFeedScreen> {
         elevation: 0,
         foregroundColor: Colors.white,
         title: const Text('Shorts'),
+        actions: [
+          IconButton(
+            tooltip: 'Créer un Short',
+            onPressed: () async {
+              final posted = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(builder: (_) => const CreateStatusScreen(isShort: true)),
+              );
+              if (posted == true) _load();
+            },
+            icon: const Icon(Icons.add_circle_outline_rounded),
+          ),
+        ],
       ),
       extendBodyBehindAppBar: true,
       body: _loading
