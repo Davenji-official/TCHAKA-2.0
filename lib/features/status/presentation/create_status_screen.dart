@@ -1,10 +1,11 @@
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../theme/app_theme.dart';
+import '../../../core/media/video_controller_factory.dart';
 import '../data/status_service.dart';
 
 class CreateStatusScreen extends StatefulWidget {
@@ -24,6 +25,7 @@ class _CreateStatusScreenState extends State<CreateStatusScreen> {
 
   XFile? _media;
   String? _mediaType;
+  Uint8List? _mediaBytes;
   VideoPlayerController? _videoController;
 
   bool _posting = false;
@@ -69,11 +71,12 @@ class _CreateStatusScreenState extends State<CreateStatusScreen> {
       return;
     }
 
+    final bytes = await picked.readAsBytes();
     _videoController?.dispose();
     _videoController = null;
 
     if (mediaType == 'video') {
-      final controller = VideoPlayerController.file(File(picked.path));
+      final controller = await createVideoController(picked);
 
       await controller.initialize();
       await controller.setLooping(true);
@@ -85,6 +88,7 @@ class _CreateStatusScreenState extends State<CreateStatusScreen> {
     setState(() {
       _media = picked;
       _mediaType = mediaType;
+      _mediaBytes = bytes;
     });
   }
 
@@ -233,7 +237,7 @@ class _CreateStatusScreenState extends State<CreateStatusScreen> {
                     aspectRatio: _videoController!.value.aspectRatio,
                     child: VideoPlayer(_videoController!),
                   )
-                : Image.file(File(_media!.path), fit: BoxFit.contain),
+                : Image.memory(_mediaBytes!, fit: BoxFit.contain),
           ),
         ),
         Padding(
