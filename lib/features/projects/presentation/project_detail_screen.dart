@@ -679,7 +679,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
     setState(() => _mediaUploading = true);
     try {
       final bytes = await picked.readAsBytes();
-      final mime = picked!.mimeType ?? (mediaType == 'video' ? 'video/mp4' : 'image/jpeg');
+      final mime = picked.mimeType ?? (mediaType == 'video' ? 'video/mp4' : 'image/jpeg');
       final path = await ProjectMediaService.uploadProjectMedia(
         projectId: widget.projectId,
         bytes: bytes,
