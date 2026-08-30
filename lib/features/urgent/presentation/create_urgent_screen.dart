@@ -1,8 +1,13 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../../theme/app_theme.dart';
 import '../../profile/data/skill_service.dart';
 import '../data/urgent_service.dart';
+import '../data/urgent_media_service.dart';
 import '../domain/urgent_need.dart';
 
 class CreateUrgentScreen extends StatefulWidget {
@@ -25,6 +30,9 @@ class _CreateUrgentScreenState extends State<CreateUrgentScreen> {
   final Set<String> _requiredSkillIds = {};
 
   bool _saving = false;
+  XFile? _media;
+  String? _mediaType;
+  VideoPlayerController? _videoController;
 
   @override
   void initState() {
@@ -52,7 +60,41 @@ class _CreateUrgentScreenState extends State<CreateUrgentScreen> {
     _descriptionController.dispose();
     _categoryController.dispose();
     _locationController.dispose();
+    _videoController?.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickMedia(String mediaType, ImageSource source) async {
+    final picker = ImagePicker();
+    try {
+      final picked = mediaType == 'video'
+          ? await picker.pickVideo(source: source, maxDuration: const Duration(minutes: 5))
+          : await picker.pickImage(source: source, maxWidth: 2200, imageQuality: 88);
+      if (picked == null || !mounted) return;
+      _videoController?.dispose();
+      _videoController = null;
+      if (mediaType == 'video') {
+        final controller = VideoPlayerController.file(File(picked.path));
+        await controller.initialize();
+        await controller.setLooping(true);
+        _videoController = controller;
+      }
+      setState(() { _media = picked; _mediaType = mediaType; });
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Impossible d’accéder à la caméra ou à la galerie.')));
+    }
+  }
+
+  Future<void> _chooseMedia(String mediaType) async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(child: Wrap(children: [
+        ListTile(leading: Icon(mediaType == 'image' ? Icons.photo_camera_outlined : Icons.videocam_outlined), title: Text(mediaType == 'image' ? 'Prendre une photo' : 'Filmer une vidéo'), onTap: () => Navigator.pop(context, ImageSource.camera)),
+        ListTile(leading: Icon(mediaType == 'image' ? Icons.photo_library_outlined : Icons.video_library_outlined), title: Text(mediaType == 'image' ? 'Choisir une photo' : 'Choisir une vidéo'), onTap: () => Navigator.pop(context, ImageSource.gallery)),
+      ])),
+    );
+    if (source != null) await _pickMedia(mediaType, source);
   }
 
   Future<void> _submit() async {
@@ -72,7 +114,7 @@ class _CreateUrgentScreenState extends State<CreateUrgentScreen> {
     });
 
     try {
-      await UrgentService.createUrgency(
+      final urgency = await UrgentService.createUrgency(
         title: _titleController.text,
         description: _descriptionController.text,
         category: _categoryController.text,
@@ -83,6 +125,19 @@ class _CreateUrgentScreenState extends State<CreateUrgentScreen> {
         targetTypes: _targets.toList(),
         requiredSkillIds: _requiredSkillIds.toList(),
       );
+
+      final media = _media;
+      final mediaType = _mediaType;
+      if (media != null && mediaType != null) {
+        final bytes = await media.readAsBytes();
+        await UrgentMediaService.uploadAndCreate(
+          urgencyId: urgency.id,
+          bytes: bytes,
+          fileName: media.name,
+          mimeType: media.mimeType ?? (mediaType == 'video' ? 'video/mp4' : 'image/jpeg'),
+          sortOrder: 0,
+        );
+      }
 
       if (mounted) Navigator.of(context).pop(true);
     } catch (_) {
@@ -159,6 +214,23 @@ class _CreateUrgentScreenState extends State<CreateUrgentScreen> {
                 hintText: 'Ville, quartier...',
               ),
             ),
+            const SizedBox(height: 20),
+            Text('Preuves et contexte (optionnel)', style: Theme.of(context).textTheme.labelLarge),
+            const SizedBox(height: 4),
+            const Text('Ajoute une photo ou une vidéo depuis ton appareil, ou filme directement la situation.', style: TextStyle(fontSize: 12)),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: OutlinedButton.icon(onPressed: _saving ? null : () => _chooseMedia('image'), icon: const Icon(Icons.add_a_photo_outlined), label: const Text('Photo'))),
+              const SizedBox(width: 10),
+              Expanded(child: OutlinedButton.icon(onPressed: _saving ? null : () => _chooseMedia('video'), icon: const Icon(Icons.videocam_outlined), label: const Text('Vidéo'))),
+            ]),
+            if (_media != null) ...[
+              const SizedBox(height: 10),
+              Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), color: Colors.black12), child: Row(children: [
+                Icon(_mediaType == 'video' ? Icons.video_file_outlined : Icons.image_outlined), const SizedBox(width: 10), Expanded(child: Text(_media!.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                IconButton(onPressed: _saving ? null : () => setState(() { _media = null; _mediaType = null; _videoController?.dispose(); _videoController = null; }), icon: const Icon(Icons.close)),
+              ])),
+            ],
             const SizedBox(height: 20),
             Text(
               'Gravité',
