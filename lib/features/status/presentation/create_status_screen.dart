@@ -192,7 +192,7 @@ class _CreateStatusScreenState extends State<CreateStatusScreen> {
               size: 56,
             ),
             const SizedBox(height: 18),
-            const Text(
+            Text(
               widget.isShort
                   ? 'Un Short est une vidéo verticale publique et permanente.'
                   : 'Ton statut disparaît après 24h.',
