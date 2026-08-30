@@ -683,7 +683,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
       final path = await ProjectMediaService.uploadProjectMedia(
         projectId: widget.projectId,
         bytes: bytes,
-        fileName: picked!.name,
+        fileName: picked.name,
         mimeType: mime,
       );
       await ProjectMediaService.createProjectMedia(
