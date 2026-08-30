@@ -22,6 +22,8 @@ class ProjectMediaService {
     final base = safeFileName.replaceFirst(RegExp(r'\.[^.]+$'), '');
     final path = '${user.id}/$projectId/${DateTime.now().microsecondsSinceEpoch}_$base.$extension';
 
+    _validateMedia(bytes.length, mimeType);
+
     await _client.storage.from(_bucket).uploadBinary(
       path,
       bytes,
@@ -55,7 +57,8 @@ class ProjectMediaService {
     final user = _client.auth.currentUser;
     if (user == null) throw const AuthException('Utilisateur non connecté.');
 
-    final response = await _client.from('project_media').insert({
+    try {
+      final response = await _client.from('project_media').insert({
       'project_id': projectId,
       'uploaded_by': user.id,
       'storage_path': storagePath,
@@ -66,8 +69,14 @@ class ProjectMediaService {
       'height': height,
       'duration_seconds': durationSeconds,
       'sort_order': sortOrder,
-    }).select().single();
-    return Map<String, dynamic>.from(response);
+      }).select().single();
+      return Map<String, dynamic>.from(response);
+    } catch (error) {
+      try {
+        await deleteStorageFile(storagePath: storagePath);
+      } catch (_) {}
+      rethrow;
+    }
   }
 
   static Future<List<Map<String, dynamic>>> getProjectMedia(String projectId) async {
@@ -83,6 +92,23 @@ class ProjectMediaService {
   static Future<void> deleteStorageFile({required String storagePath}) => _client.storage.from(_bucket).remove([storagePath]);
 
   static Future<void> deleteProjectMedia({required String mediaId}) => _client.from('project_media').delete().eq('id', mediaId);
+
+  static void _validateMedia(int sizeBytes, String mimeType) {
+    const maxBytes = 100 * 1024 * 1024;
+    const allowed = {
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'video/mp4',
+      'video/quicktime',
+    };
+    if (!allowed.contains(mimeType)) {
+      throw ArgumentError('Type de média non pris en charge: $mimeType');
+    }
+    if (sizeBytes <= 0 || sizeBytes > maxBytes) {
+      throw ArgumentError('La taille du média doit être comprise entre 1 octet et 100 Mo.');
+    }
+  }
 
   static String _extensionFor(String mimeType, String fileName) {
     final existing = RegExp(r'\.([a-zA-Z0-9]+)$').firstMatch(fileName)?.group(1);
