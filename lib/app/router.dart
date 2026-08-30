@@ -21,6 +21,7 @@ import '../features/projects/presentation/project_detail_screen.dart';
 import '../features/projects/presentation/project_discovery_screen.dart';
 import '../features/search/presentation/global_search_screen.dart';
 import '../features/status/presentation/short_detail_screen.dart';
+import '../features/status/presentation/create_status_screen.dart';
 
 final GoRouter tchakaRouter = GoRouter(
   initialLocation: '/',
@@ -154,6 +155,10 @@ final GoRouter tchakaRouter = GoRouter(
         }
         return ProjectDetailScreen(projectId: projectId);
       },
+    ),
+    GoRoute(
+      path: '/shorts/create',
+      builder: (context, state) => const CreateStatusScreen(isShort: true),
     ),
     GoRoute(
       path: '/shorts/:shortId',
