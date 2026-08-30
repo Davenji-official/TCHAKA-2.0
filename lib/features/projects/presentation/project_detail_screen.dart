@@ -734,7 +734,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
           final item = _projectMedia[index];
           final url = ProjectMediaService.getPublicUrl(item['storage_path'].toString());
           final isVideo = item['media_type']?.toString() == 'video';
-          return InkWell(onTap: () => _openProjectMedia(url, isVideo), child: ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(width: 220, child: isVideo ? Stack(fit: StackFit.expand, children: [Container(color: Colors.black87), const Center(child: Icon(Icons.play_circle_fill_rounded, size: 56, color: Colors.white))]) : Image.network(url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black12, child: Center(child: Icon(Icons.broken_image_outlined))))));
+          return InkWell(onTap: () => _openProjectMedia(url, isVideo), child: ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(width: 220, child: isVideo ? Stack(fit: StackFit.expand, children: [Container(color: Colors.black87), const Center(child: Icon(Icons.play_circle_fill_rounded, size: 56, color: Colors.white))]) : Image.network(url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black12, child: Center(child: Icon(Icons.broken_image_outlined))))));)
         })),
     ]);
   }
