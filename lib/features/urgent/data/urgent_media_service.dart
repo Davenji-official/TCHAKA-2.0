@@ -21,6 +21,8 @@ class UrgentMediaService {
     final user = _client.auth.currentUser;
     if (user == null) throw const AuthException('Utilisateur non connecté.');
 
+    _validateMedia(bytes.length, mimeType);
+
     final safe = fileName.trim().replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
     final ext = _extension(mimeType, safe);
     final base = safe.replaceFirst(RegExp(r'\.[^.]+$'), '');
@@ -32,7 +34,8 @@ class UrgentMediaService {
       fileOptions: FileOptions(contentType: mimeType, upsert: false),
     );
 
-    final row = await _client.from('urgent_media').insert({
+    try {
+      final row = await _client.from('urgent_media').insert({
       'urgency_id': urgencyId,
       'uploaded_by': user.id,
       'storage_path': path,
@@ -43,8 +46,14 @@ class UrgentMediaService {
       'height': height,
       'duration_seconds': durationSeconds,
       'sort_order': sortOrder,
-    }).select().single();
-    return Map<String, dynamic>.from(row);
+      }).select().single();
+      return Map<String, dynamic>.from(row);
+    } catch (error) {
+      try {
+        await _client.storage.from(_bucket).remove([path]);
+      } catch (_) {}
+      rethrow;
+    }
   }
 
   static Future<List<Map<String, dynamic>>> getUrgencyMedia(String urgencyId) async {
@@ -59,6 +68,23 @@ class UrgentMediaService {
     final id = media['id']?.toString();
     if (path != null && path.isNotEmpty) await _client.storage.from(_bucket).remove([path]);
     if (id != null && id.isNotEmpty) await _client.from('urgent_media').delete().eq('id', id);
+  }
+
+  static void _validateMedia(int sizeBytes, String mimeType) {
+    const maxBytes = 100 * 1024 * 1024;
+    const allowed = {
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'video/mp4',
+      'video/quicktime',
+    };
+    if (!allowed.contains(mimeType)) {
+      throw ArgumentError('Type de média non pris en charge: $mimeType');
+    }
+    if (sizeBytes <= 0 || sizeBytes > maxBytes) {
+      throw ArgumentError('La taille du média doit être comprise entre 1 octet et 100 Mo.');
+    }
   }
 
   static String _extension(String mimeType, String name) {
