@@ -95,7 +95,7 @@ class StatusService {
         .from('statuses')
         .select(
           'id, author_id, media_url, media_type, caption, '
-          'created_at, expires_at, repost_of_status_id, is_short',
+          'created_at, expires_at, repost_of_status_id, is_short, media_storage_path',
         )
         .eq('is_short', true)
         .order('created_at', ascending: false)
@@ -292,38 +292,42 @@ class StatusService {
       );
     }
 
-    final extension =
-        mediaType == 'video' ? 'mp4' : 'jpg';
-
-    final path =
-        '${user.id}/${DateTime.now().millisecondsSinceEpoch}.$extension';
+    final normalizedType = mediaType.trim().toLowerCase();
+    if (normalizedType != 'image' && normalizedType != 'video') {
+      throw ArgumentError('Type de média invalide.');
+    }
 
     final bytes = await media.readAsBytes();
+    _validateMedia(bytes.length, normalizedType);
 
-    await _client.storage
-        .from('status-media')
-        .uploadBinary(
-          path,
-          bytes,
-          fileOptions: FileOptions(
-            contentType: mediaType == 'video'
-                ? 'video/mp4'
-                : 'image/jpeg',
-          ),
-        );
+    final extension = normalizedType == 'video' ? 'mp4' : 'jpg';
+    final path =
+        '${user.id}/${DateTime.now().microsecondsSinceEpoch}.$extension';
+
+    final contentType = normalizedType == 'video'
+        ? 'video/mp4'
+        : 'image/jpeg';
+
+    await _client.storage.from('status-media').uploadBinary(
+      path,
+      bytes,
+      fileOptions: FileOptions(contentType: contentType, upsert: false),
+    );
 
     final publicUrl = _client.storage
         .from('status-media')
         .getPublicUrl(path);
 
-    final response = await _client
+    try {
+      final response = await _client
         .from('statuses')
         .insert({
           'author_id': user.id,
           if (projectId != null)
             'project_id': projectId,
           'media_url': publicUrl,
-          'media_type': mediaType,
+          'media_storage_path': path,
+          'media_type': normalizedType,
           if (isShort) ...{
             'is_short': true,
             'expires_at': DateTime.utc(2099, 12, 31).toIso8601String(),
@@ -334,7 +338,23 @@ class StatusService {
         .select('id')
         .single();
 
-    return response['id'] as String;
+      return response['id'] as String;
+    } catch (error) {
+      try {
+        await _client.storage.from('status-media').remove([path]);
+      } catch (_) {}
+      rethrow;
+    }
+  }
+
+  static void _validateMedia(int sizeBytes, String mediaType) {
+    const maxBytes = 100 * 1024 * 1024;
+    if (sizeBytes <= 0 || sizeBytes > maxBytes) {
+      throw ArgumentError('La taille du média doit être comprise entre 1 octet et 100 Mo.');
+    }
+    if (mediaType == 'video' && sizeBytes > maxBytes) {
+      throw ArgumentError('Vidéo trop volumineuse.');
+    }
   }
 
   /// Reposte un statut existant dans le statut de l'utilisateur.
@@ -428,10 +448,20 @@ class StatusService {
   static Future<void> deleteStatus(
     String statusId,
   ) async {
-    await _client
+    final row = await _client
         .from('statuses')
-        .delete()
-        .eq('id', statusId);
+        .select('media_storage_path')
+        .eq('id', statusId)
+        .maybeSingle();
+
+    await _client.from('statuses').delete().eq('id', statusId);
+
+    final path = row?['media_storage_path']?.toString();
+    if (path != null && path.isNotEmpty) {
+      try {
+        await _client.storage.from('status-media').remove([path]);
+      } catch (_) {}
+    }
   }
 
   /// Retourne les personnes ayant vu un statut.
