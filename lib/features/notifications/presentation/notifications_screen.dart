@@ -16,6 +16,7 @@ class NotificationsScreen extends StatefulWidget {
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
   final List<Map<String, dynamic>> _notifications = [];
+  StreamSubscription<List<Map<String, dynamic>>>? _realtimeSubscription;
 
   bool _loading = true;
   bool _loadingMore = false;
@@ -31,6 +32,48 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   void initState() {
     super.initState();
     _loadNotifications();
+    _startRealtime();
+  }
+
+  void _startRealtime() {
+    _realtimeSubscription =
+        NotificationService.watchNotifications().listen((rows) {
+      if (!mounted) return;
+
+      // Realtime is authoritative for the latest snapshot. Preserve actor
+      // enrichment from the paginated load where possible.
+      final previousActors = <String, Map<String, dynamic>>{};
+      for (final item in _notifications) {
+        final actor = item['actor'];
+        final id = item['id']?.toString();
+        if (id != null && actor is Map<String, dynamic>) {
+          previousActors[id] = actor;
+        }
+      }
+
+      for (final row in rows) {
+        final id = row['id']?.toString();
+        if (id != null && previousActors.containsKey(id)) {
+          row['actor'] = previousActors[id];
+        }
+      }
+
+      setState(() {
+        _notifications
+          ..clear()
+          ..addAll(rows);
+        _offset = _notifications.length;
+        _hasMore = rows.length >= _pageSize;
+        _loading = false;
+        _error = null;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _realtimeSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadNotifications() async {
