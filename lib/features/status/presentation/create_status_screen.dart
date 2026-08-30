@@ -8,11 +8,12 @@ import '../../../theme/app_theme.dart';
 import '../data/status_service.dart';
 
 class CreateStatusScreen extends StatefulWidget {
-  const CreateStatusScreen({super.key, this.projectId});
+  const CreateStatusScreen({super.key, this.projectId, this.isShort = false});
 
   /// When set, the status is posted inside that project's workspace
   /// instead of the personal/global stories bar.
   final String? projectId;
+  final bool isShort;
 
   @override
   State<CreateStatusScreen> createState() => _CreateStatusScreenState();
@@ -134,6 +135,7 @@ class _CreateStatusScreenState extends State<CreateStatusScreen> {
         mediaType: mediaType,
         caption: _captionController.text,
         projectId: widget.projectId,
+        isShort: widget.isShort,
       );
 
       if (mounted) Navigator.of(context).pop(true);
@@ -156,7 +158,7 @@ class _CreateStatusScreenState extends State<CreateStatusScreen> {
       backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.black,
-        title: const Text('Nouveau statut'),
+        title: Text(widget.isShort ? 'Nouveau Short' : 'Nouveau statut'),
         actions: [
           if (_media != null)
             TextButton(
@@ -191,21 +193,25 @@ class _CreateStatusScreenState extends State<CreateStatusScreen> {
             ),
             const SizedBox(height: 18),
             const Text(
-              'Ton statut disparaît après 24h.',
+              widget.isShort
+                  ? 'Un Short est une vidéo verticale publique et permanente.'
+                  : 'Ton statut disparaît après 24h.',
               style: TextStyle(color: Colors.white70),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 28),
-            FilledButton.icon(
-              onPressed: () => _showSourcePicker('image'),
-              icon: const Icon(Icons.photo_camera_outlined),
-              label: const Text('Photo'),
-            ),
-            const SizedBox(height: 12),
+            if (!widget.isShort) ...[
+              FilledButton.icon(
+                onPressed: () => _showSourcePicker('image'),
+                icon: const Icon(Icons.photo_camera_outlined),
+                label: const Text('Photo'),
+              ),
+              const SizedBox(height: 12),
+            ],
             OutlinedButton.icon(
               onPressed: () => _showSourcePicker('video'),
               icon: const Icon(Icons.videocam_outlined),
-              label: const Text('Vidéo'),
+              label: Text(widget.isShort ? 'Filmer ou choisir une vidéo' : 'Vidéo'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.white,
                 side: const BorderSide(color: Colors.white38),
