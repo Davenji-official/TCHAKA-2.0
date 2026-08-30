@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../matching/presentation/project_matches_screen.dart';
 import '../data/project_application_service.dart';
@@ -30,6 +31,8 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
 
   Map<String, dynamic>? _project;
   bool _coverUploading = false;
+  bool _mediaUploading = false;
+  List<Map<String, dynamic>> _projectMedia = [];
   ProjectFundingStats? _fundingStats;
   Map<String, dynamic>? _myApplication;
 
@@ -81,6 +84,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
     );
 
     _loadProject();
+    _loadProjectMedia();
   }
 
   @override
@@ -446,6 +450,8 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
                     ),
                   const SizedBox(height: 24),
                   _buildActionBar(),
+                  const SizedBox(height: 30),
+                  _buildProjectMediaSection(),
                   const SizedBox(height: 34),
                   _buildSectionTitle(
                     'À propos du projet',
@@ -648,6 +654,104 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
         ),
       ),
     );
+  }
+
+  Future<void> _loadProjectMedia() async {
+    try {
+      final media = await ProjectMediaService.getProjectMedia(widget.projectId);
+      if (mounted) setState(() => _projectMedia = media);
+    } catch (_) {}
+  }
+
+  Future<void> _pickAndUploadProjectMedia(ImageSource source, String mediaType) async {
+    if (_mediaUploading) return;
+    final picker = ImagePicker();
+    XFile? picked;
+    try {
+      picked = mediaType == 'video'
+          ? await picker.pickVideo(source: source, maxDuration: const Duration(minutes: 5))
+          : await picker.pickImage(source: source, imageQuality: 88, maxWidth: 2200);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Impossible d’accéder à la caméra ou à la galerie.')));
+      return;
+    }
+    if (picked == null || !mounted) return;
+    setState(() => _mediaUploading = true);
+    try {
+      final bytes = await picked!.readAsBytes();
+      final mime = picked!.mimeType ?? (mediaType == 'video' ? 'video/mp4' : 'image/jpeg');
+      final path = await ProjectMediaService.uploadProjectMedia(
+        projectId: widget.projectId,
+        bytes: bytes,
+        fileName: picked!.name,
+        mimeType: mime,
+      );
+      await ProjectMediaService.createProjectMedia(
+        projectId: widget.projectId,
+        storagePath: path,
+        mimeType: mime,
+        fileSizeBytes: bytes.length,
+        sortOrder: _projectMedia.length,
+      );
+      await _loadProjectMedia();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Média ajouté au projet.')));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Impossible d’ajouter ce média.')));
+    } finally {
+      if (mounted) setState(() => _mediaUploading = false);
+    }
+  }
+
+  Future<void> _showProjectMediaPicker() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Wrap(children: [
+          const Padding(padding: EdgeInsets.fromLTRB(20, 8, 20, 4), child: Text('Ajouter un média', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+          for (final type in ['image', 'video']) ...[
+            ListTile(leading: Icon(type == 'image' ? Icons.photo_camera_outlined : Icons.videocam_outlined), title: Text(type == 'image' ? 'Photo' : 'Vidéo'), onTap: () => Navigator.pop(context, '$type:camera')),
+            ListTile(leading: Icon(type == 'image' ? Icons.photo_library_outlined : Icons.video_library_outlined), title: Text(type == 'image' ? 'Photo depuis la galerie' : 'Vidéo depuis la galerie'), onTap: () => Navigator.pop(context, '$type:gallery')),
+          ],
+        ]),
+      ),
+    );
+    if (choice == null) return;
+    final parts = choice.split(':');
+    await _pickAndUploadProjectMedia(parts[1] == 'camera' ? ImageSource.camera : ImageSource.gallery, parts[0]);
+  }
+
+  Widget _buildProjectMediaSection() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Expanded(child: _buildSectionTitle('Médias du projet')),
+        if (_isProjectOwner) IconButton(onPressed: _mediaUploading ? null : _showProjectMediaPicker, tooltip: 'Ajouter une photo ou une vidéo', icon: _mediaUploading ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.add_a_photo_outlined)),
+      ]),
+      if (_projectMedia.isEmpty)
+        Text(_isProjectOwner ? 'Ajoute des photos ou vidéos prises avec ta caméra ou choisies depuis ton appareil.' : 'Aucun média supplémentaire pour ce projet.', style: Theme.of(context).textTheme.bodyMedium)
+      else
+        SizedBox(height: 150, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: _projectMedia.length, separatorBuilder: (_, __) => const SizedBox(width: 10), itemBuilder: (context, index) {
+          final item = _projectMedia[index];
+          final url = ProjectMediaService.getPublicUrl(item['storage_path'].toString());
+          final isVideo = item['media_type']?.toString() == 'video';
+          return InkWell(onTap: () => _openProjectMedia(url, isVideo), child: ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(width: 220, child: isVideo ? Stack(fit: StackFit.expand, children: [Container(color: Colors.black87), const Center(child: Icon(Icons.play_circle_fill_rounded, size: 56, color: Colors.white))]) : Image.network(url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black12, child: Center(child: Icon(Icons.broken_image_outlined))))));
+        })),
+    ]);
+  }
+
+  Future<void> _openProjectMedia(String url, bool isVideo) async {
+    if (!isVideo) {
+      await showDialog<void>(context: context, builder: (_) => Dialog(child: InteractiveViewer(child: Image.network(url, fit: BoxFit.contain))));
+      return;
+    }
+    final controller = VideoPlayerController.networkUrl(Uri.parse(url));
+    try {
+      await controller.initialize();
+      if (!mounted) { controller.dispose(); return; }
+      await showDialog<void>(context: context, builder: (_) => Dialog(child: AspectRatio(aspectRatio: controller.value.aspectRatio, child: _NetworkVideoPlayer(controller: controller))));
+    } finally {
+      controller.dispose();
+    }
   }
 
   Future<void> _pickAndUploadCover(ImageSource source) async {
@@ -1974,4 +2078,21 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
     return 'Impossible d’envoyer la candidature. '
         'Réessaie.';
   }
+}
+
+
+class _NetworkVideoPlayer extends StatefulWidget {
+  const _NetworkVideoPlayer({required this.controller});
+  final VideoPlayerController controller;
+  @override
+  State<_NetworkVideoPlayer> createState() => _NetworkVideoPlayerState();
+}
+class _NetworkVideoPlayerState extends State<_NetworkVideoPlayer> {
+  @override
+  void initState() { super.initState(); widget.controller.play(); }
+  @override
+  Widget build(BuildContext context) => Stack(alignment: Alignment.center, children: [
+    AspectRatio(aspectRatio: widget.controller.value.aspectRatio, child: VideoPlayer(widget.controller)),
+    IconButton(onPressed: () { setState(() { widget.controller.value.isPlaying ? widget.controller.pause() : widget.controller.play(); }); }, icon: Icon(widget.controller.value.isPlaying ? Icons.pause_circle_filled : Icons.play_circle_fill, size: 64, color: Colors.white)),
+  ]);
 }
