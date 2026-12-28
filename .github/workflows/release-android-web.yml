@@ -18,7 +18,7 @@ jobs:
   android:
     name: Android release build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     steps:
       - name: Checkout
@@ -36,13 +36,32 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
+      # GitHub-hosted Ubuntu runners already include Android command-line tools.
+      # Do not run android-actions/setup-android here: its current setup step
+      # attempts to install the removed SDK package named "tools".
       - name: Install Android SDK 36
+        shell: bash
         run: |
-          yes | sdkmanager --licenses || true
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          set -euo pipefail
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$SDK_ROOT" ]; then
+            echo "ANDROID_HOME and ANDROID_SDK_ROOT are both missing."
+            exit 1
+          fi
+
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+          fi
+
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "sdkmanager was not found in the Android SDK."
+            exit 1
+          fi
+
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Generate platform files if missing
         run: flutter create --platforms=android,web .
@@ -65,7 +84,6 @@ jobs:
                   continue
 
               text = path.read_text()
-
               replacements = {
                   "compileSdk = flutter.compileSdkVersion": "compileSdk = 36",
                   "compileSdk flutter.compileSdkVersion": "compileSdk 36",
@@ -77,7 +95,7 @@ jobs:
 
               path.write_text(text)
 
-          print("Application Android configuree avec compileSdk 36.")
+          print("Android compileSdk configured to 36.")
           PY
 
       - name: Install dependencies
@@ -87,10 +105,6 @@ jobs:
         shell: bash
         run: |
           set -e
-
-          PUB_CACHE_PATH="${PUB_CACHE:-$HOME/.pub-cache}"
-
-          echo "Pub cache: $PUB_CACHE_PATH"
 
           python3 - <<'PY'
           import os
@@ -110,65 +124,44 @@ jobs:
 
           for package in packages:
               package_dirs = list(
-                  pub_cache.glob(
-                      f"hosted/pub.dev/{package}-*/android"
-                  )
+                  pub_cache.glob(f"hosted/pub.dev/{package}-*/android")
               )
 
               if not package_dirs:
-                  print(f"{package}: aucun module Android trouve.")
+                  print(f"{package}: no Android module found.")
                   continue
 
               for android_dir in package_dirs:
-                  print(f"Configuration de {android_dir}")
-
-                  for gradle_file in [
+                  for gradle_file in (
                       android_dir / "build.gradle",
                       android_dir / "build.gradle.kts",
-                  ]:
+                  ):
                       if not gradle_file.exists():
                           continue
 
-                      text = gradle_file.read_text()
-                      original = text
+                      original = gradle_file.read_text()
+                      updated = original
 
                       replacements = {
-                          "compileSdkVersion flutter.compileSdkVersion":
-                              "compileSdkVersion 36",
-
-                          "compileSdk flutter.compileSdkVersion":
-                              "compileSdk 36",
-
-                          "compileSdk = flutter.compileSdkVersion":
-                              "compileSdk = 36",
-
-                          "compileSdkVersion 34":
-                              "compileSdkVersion 36",
-
-                          "compileSdk 34":
-                              "compileSdk 36",
-
-                          "compileSdk = 34":
-                              "compileSdk = 36",
-
-                          "compileSdkVersion 35":
-                              "compileSdkVersion 36",
-
-                          "compileSdk 35":
-                              "compileSdk 36",
-
-                          "compileSdk = 35":
-                              "compileSdk = 36",
+                          "compileSdkVersion flutter.compileSdkVersion": "compileSdkVersion 36",
+                          "compileSdk flutter.compileSdkVersion": "compileSdk 36",
+                          "compileSdk = flutter.compileSdkVersion": "compileSdk = 36",
+                          "compileSdkVersion 34": "compileSdkVersion 36",
+                          "compileSdk 34": "compileSdk 36",
+                          "compileSdk = 34": "compileSdk = 36",
+                          "compileSdkVersion 35": "compileSdkVersion 36",
+                          "compileSdk 35": "compileSdk 36",
+                          "compileSdk = 35": "compileSdk = 36",
                       }
 
                       for old, new in replacements.items():
-                          text = text.replace(old, new)
+                          updated = updated.replace(old, new)
 
-                      if text != original:
-                          gradle_file.write_text(text)
-                          print(f"Modifie: {gradle_file}")
+                      if updated != original:
+                          gradle_file.write_text(updated)
+                          print(f"Updated {gradle_file}")
 
-          print("Plugins Android verifies/configures avec compileSdk 36.")
+          print("Android plugin compileSdk checks complete.")
           PY
 
       - name: Generate launcher icons
@@ -211,7 +204,7 @@ jobs:
   web:
     name: Web production build and deploy
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     environment:
       name: github-pages
@@ -239,11 +232,9 @@ jobs:
       - name: Build production Web
         run: flutter build web --release --base-href /TCHAKA-2.0/
 
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-
+      # GitHub Pages must be enabled manually once in repository Settings.
+      # Avoid configure-pages enablement here because GITHUB_TOKEN cannot
+      # create/enable the Pages site without repository administration access.
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
